@@ -40,6 +40,35 @@ export function polygonAreaM2(points) {
   return Math.abs(sum) / 2;
 }
 
+/** Метри на градус широти й довготи на еліпсоїді WGS84 — для локальних координат 3D. */
+export function metersPerDegree(lat) {
+  const phi = lat * RAD;
+  const w = 1 - E2 * Math.sin(phi) ** 2;
+  return {
+    lat: ((A * (1 - E2)) / (w * Math.sqrt(w))) * RAD,
+    lon: (A / Math.sqrt(w)) * Math.cos(phi) * RAD,
+  };
+}
+
+/** Довжина сторони, м — та сама формула, що GeoAnalysisUtil.calculatePerimeter. */
+export function edgeLengthM(p, q) {
+  const k = metersPerDegree((p.lat + q.lat) / 2);
+  return Math.hypot((q.lat - p.lat) * k.lat, lonOffset(q.lng, p.lng) * k.lon);
+}
+
+/** Чи всередині полігону точка (промінь вправо, парність перетинів). */
+export function pointInPolygon(lat, lng, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i], b = points[j];
+    if ((a.lat > lat) !== (b.lat > lat)
+        && lng < ((b.lng - a.lng) * (lat - a.lat)) / (b.lat - a.lat) + a.lng) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 /**
  * Формат, який розуміє POST /api/search:
  * "lat,lon; lat,lon; ..." — бекенд розпізнає його за наявністю ',' і ';'.

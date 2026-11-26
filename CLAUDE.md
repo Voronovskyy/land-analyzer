@@ -42,7 +42,7 @@ There are no automated tests in this project — testing is manual via the runni
 
 **API Layer** (`ua.edu.university.api`)
 - All services extend `BaseApiService` which wraps `HttpClient`
-- Key services: `WeatherApiService` (Open-Meteo), `GeoApiService` (Nominatim geocoding), `CadastreApiService` (local mock + `cadastre_data.json`), `ElevationApiService` (2 attempts, 1 s apart; returns `Elevation.UNKNOWN` on failure), `OverpassApiService`, `InsolationApiService`, `DomRiaApiService` (market price), `CountryContextService`, `ExchangeRateService`
+- Key services: `WeatherApiService` (Open-Meteo), `GeoApiService` (Nominatim geocoding), `CadastreApiService` (local mock + `cadastre_data.json`), `ElevationApiService` (AWS Terrain Tiles, terrarium z15, bilinear; 2 attempts per tile; returns `Elevation.UNKNOWN` on failure — the web 3D view samples the same tiles in `dem.js`, so keep the zoom and sampling in sync), `OverpassApiService`, `InsolationApiService`, `DomRiaApiService` (market price), `CountryContextService`, `ExchangeRateService`
 
 **Utility Layer** (`ua.edu.university.util`)
 - `ConfigManager` — singleton reading `application.properties`; all API URLs, styling constants, and output paths come from here
@@ -68,7 +68,7 @@ There are no automated tests in this project — testing is manual via the runni
 ### Configuration
 
 `src/main/resources/application.properties` is the single source of truth for:
-- API base URLs (Open-Meteo, Nominatim, Overpass, Open-Elevation, PrivatBank/NBU)
+- API base URLs (Open-Meteo, Nominatim, Overpass, AWS Terrain Tiles, PrivatBank/NBU)
 - Default map center (Ukraine: 49.8397, 24.0297)
 - PDF styling (colors `#2C3E50` / `#27AE60`, font paths)
 - Claude model and token limits (`ai.claude.model`, `ai.claude.max.tokens`)

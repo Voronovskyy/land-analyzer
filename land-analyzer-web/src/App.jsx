@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import SearchBar from './components/SearchBar';
 import MapView from './components/MapView';
 import PricePanel from './components/PricePanel';
 import PurposePanel from './components/PurposePanel';
 import ReportPanel from './components/ReportPanel';
-import ThreeDView from './components/ThreeDView';
 import { getWeightPresets, searchPlot } from './api';
 import { placeLabel } from './format';
 import { showBaseLayer } from './mapBridge';
 import { FALLBACK_PRESETS, loadSavedWeights, saveWeights } from './weights';
 import './App.css';
+
+// three.js важить більше за весь інший застосунок, тому 3D вантажиться лише при відкритті.
+const ThreeDView = lazy(() => import('./components/ThreeDView'));
 
 export default function App() {
   const [searchData, setSearchData] = useState(null);
@@ -129,13 +131,17 @@ export default function App() {
       </main>
 
       {show3d && (
-        <ThreeDView
-          boundaries={searchData?.boundaries}
-          elevation={searchData?.elevation ?? null}
-          areaM2={searchData?.areaSqM}
-          perimeterM={searchData?.perimeterM}
-          onClose={() => setShow3d(false)}
-        />
+        <Suspense fallback={<div className="threed-overlay"><div className="threed-fallback">Завантажуємо 3D…</div></div>}>
+          <ThreeDView
+            boundaries={searchData?.boundaries}
+            lat={searchData?.lat}
+            lon={searchData?.lon}
+            elevation={searchData?.elevation ?? null}
+            areaM2={searchData?.areaSqM}
+            perimeterM={searchData?.perimeterM}
+            onClose={() => setShow3d(false)}
+          />
+        </Suspense>
       )}
 
       <footer className="app-footer">

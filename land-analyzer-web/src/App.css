@@ -1235,54 +1235,307 @@ body {
   color: var(--color-primary);
 }
 
-/* ── 3D Overlay ── */
+/* ── 3D-модель ── */
 .threed-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  padding: 24px;
+  background: rgba(15, 21, 33, 0.55);
+}
+
+.threed-fallback {
+  padding: 12px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: 13px;
+  color: var(--color-dark);
 }
 
 .threed-window {
-  background: var(--color-dark-deep);
-  border-radius: var(--radius-xl);
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  width: min(1180px, 100%);
+  height: min(720px, 100%);
   overflow: hidden;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
-  max-width: 95vw;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.35);
 }
 
-.threed-header {
+.threed-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #eef2f5;
+}
+
+.threed-viewport {
+  position: absolute;
+  inset: 0;
+}
+
+.threed-viewport canvas {
+  display: block;
+  cursor: grab;
+}
+
+.threed-viewport canvas:active {
+  cursor: grabbing;
+}
+
+.threed-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.threed-edge-label {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-dark);
+  white-space: nowrap;
+}
+
+.threed-loading {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  background: var(--color-dark-deeper);
-  color: #e2e8f0;
+  justify-content: center;
+  gap: 10px;
   font-size: 13px;
-  font-weight: 600;
+  color: var(--color-dark);
+}
+
+.threed-loading .spinner {
+  border-color: rgba(39, 174, 96, 0.25);
+  border-top-color: var(--color-primary);
+}
+
+.threed-compass {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 7px 4px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-card);
+  font-size: 10px;
+  color: var(--color-dark);
+  pointer-events: none;
+}
+
+.threed-compass span {
+  display: flex;
 }
 
 .threed-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.85);
   font-size: 11px;
-  color: var(--color-steel);
-  font-weight: 400;
-  flex: 1;
+  color: var(--color-gray);
+  pointer-events: none;
+}
+
+.threed-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+  border-left: 1px solid var(--color-border-strong);
+}
+
+.threed-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.threed-panel-head h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-dark);
+}
+
+.threed-coords {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-gray);
 }
 
 .threed-close {
-  background: none;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   border: none;
-  color: var(--color-gray-light);
-  font-size: 16px;
-  cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  font-size: 20px;
   line-height: 1;
+  color: var(--color-dark);
+  cursor: pointer;
 }
-.threed-close:hover { color: var(--color-danger); }
+
+.threed-close:hover {
+  background: var(--color-bg-hover);
+}
+
+.threed-stats {
+  margin: 0;
+}
+
+.threed-stats .stat-value {
+  font-size: 15px;
+}
+
+.threed-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.threed-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.threed-segmented button {
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--color-gray);
+  cursor: pointer;
+}
+
+.threed-segmented button.active {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-weight: 600;
+  color: var(--color-dark);
+}
+
+.threed-segmented button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Та сама послідовна шкала, що й на моделі (RAMP_LOW → RAMP_HIGH у ThreeDView). */
+.threed-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--color-gray);
+}
+
+.threed-legend-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #dcefe3, #1b5e3a);
+}
+
+.threed-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-gray);
+}
+
+.threed-slider b {
+  color: var(--color-dark);
+}
+
+.threed-slider input {
+  width: 100%;
+  accent-color: var(--color-primary);
+}
+
+.threed-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.threed-actions button {
+  padding: 8px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-dark);
+  cursor: pointer;
+}
+
+.threed-actions button:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.threed-note {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: #fff6e5;
+  font-size: 12px;
+  color: #7a4f00;
+}
+
+.threed-source {
+  margin-top: auto;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--color-gray);
+}
+
+/* Телефон: модель зверху на 55 % висоти, панель під нею. */
+@media (max-width: 760px) {
+  .threed-overlay {
+    padding: 0;
+  }
+
+  .threed-window {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55vh auto;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    border-radius: 0;
+  }
+
+  .threed-panel {
+    overflow: visible;
+    border-top: 1px solid var(--color-border-strong);
+    border-left: none;
+  }
+}
 
 /* ── Footer ── */
 .app-footer {

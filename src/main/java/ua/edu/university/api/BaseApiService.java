@@ -87,6 +87,24 @@ public abstract class BaseApiService {
         return executeRequest(request);
     }
 
+    /** Двійкова відповідь (тайли висот у PNG); статуси й таймаут — як у текстових запитах. */
+    protected byte[] sendGetBytes(String url) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("User-Agent", userAgent)
+                .timeout(requestTimeout)
+                .GET()
+                .build();
+        long startTime = System.currentTimeMillis();
+        HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        logger.info("<<< [HTTP GET] {} | Статус: {} | {} байт | {}ms", request.uri(), response.statusCode(),
+                response.body().length, System.currentTimeMillis() - startTime);
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new RuntimeException("HTTP Помилка: " + response.statusCode());
+        }
+        return response.body();
+    }
+
     private String executeRequest(HttpRequest request) throws Exception {
         long startTime = System.currentTimeMillis();
         logger.info(">>> [HTTP {}] URL: {}", request.method(), request.uri());
