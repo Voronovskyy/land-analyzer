@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import ua.edu.university.model.Coordinate;
 import ua.edu.university.util.Elevation;
 import ua.edu.university.util.MapHtmlBuilder;
+import ua.edu.university.util.SuitabilityWeights;
 import ua.edu.university.web.dto.ReportRequest;
 import ua.edu.university.web.dto.SearchRequest;
 import ua.edu.university.web.dto.SearchResponse;
@@ -92,6 +93,15 @@ public class LandAnalysisController {
         if (request.getLat() == 0 && request.getLon() == 0) {
             return ResponseEntity.badRequest().build();
         }
+        SuitabilityWeights weights;
+        try {
+            weights = request.getWeights() == null
+                    ? SuitabilityWeights.STANDARD
+                    : SuitabilityWeights.of(request.getWeights());
+        } catch (IllegalArgumentException e) {
+            logger.warn("Некоректні ваги чинників: {}", e.getMessage());
+            return ResponseEntity.badRequest().build();
+        }
         if (request.isAiEnabled()) {
             if (aiAccessPassword.isBlank() || !aiAccessPassword.equals(request.getAiPassword())) {
                 logger.warn("AI access denied: wrong password");
@@ -99,9 +109,9 @@ public class LandAnalysisController {
             }
         }
         try {
-            logger.info("Report generation started: lat={}, lon={}, layers={}",
-                    request.getLat(), request.getLon(), request.getLayers());
-            byte[] pdf = reportService.generateReport(request);
+            logger.info("Report generation started: lat={}, lon={}, layers={}, weights={}",
+                    request.getLat(), request.getLon(), request.getLayers(), weights.describe());
+            byte[] pdf = reportService.generateReport(request, weights);
             String filename = "LandReport_" + System.currentTimeMillis() + ".pdf";
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
@@ -111,6 +121,15 @@ public class LandAnalysisController {
             logger.error("Report generation failed: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    /**
+     * Профілі ваг чинників КП для панелі «Ваги чинників». Список живе лише тут,
+     * щоб фронтенд і звіт не розійшлися в назвах чи значеннях.
+     */
+    @GetMapping("/weight-presets")
+    public List<SuitabilityWeights.Preset> weightPresets() {
+        return SuitabilityWeights.PRESETS;
     }
 
     /**

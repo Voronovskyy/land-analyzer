@@ -5,6 +5,9 @@ const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080') + '/api';
 export const searchPlot = (query) =>
   axios.post(`${BASE}/search`, { query }).then(r => r.data);
 
+export const getWeightPresets = () =>
+  axios.get(`${BASE}/weight-presets`).then(r => r.data);
+
 export const getMapHtml = (data) =>
   axios.post(`${BASE}/map`, data, { responseType: 'text' }).then(r => r.data);
 

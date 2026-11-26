@@ -1,6 +1,7 @@
 package ua.edu.university.web.dto;
 
 import java.util.List;
+import java.util.Map;
 
 public class ReportRequest {
 
@@ -21,6 +22,11 @@ public class ReportRequest {
     private List<String> layers;
     private boolean aiEnabled;
     private String aiPassword;
+    /**
+     * Важливість чинників КП за шкалою 0–10, ключі — {@code SuitabilityWeights.KEYS}.
+     * null — стандартні ваги (так шлють і клієнти, старші за цю функцію).
+     */
+    private Map<String, Double> weights;
 
     public double getLat() { return lat; }
     public void setLat(double lat) { this.lat = lat; }
@@ -60,4 +66,7 @@ public class ReportRequest {
 
     public String getAiPassword() { return aiPassword; }
     public void setAiPassword(String aiPassword) { this.aiPassword = aiPassword; }
+
+    public Map<String, Double> getWeights() { return weights; }
+    public void setWeights(Map<String, Double> weights) { this.weights = weights; }
 }

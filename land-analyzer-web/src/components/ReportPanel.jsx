@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { generateReport } from '../api';
+import { loadSavedWeights, saveWeights, totalImportance } from '../weights';
+import InfoTooltip from './InfoTooltip';
+import WeightsPanel from './WeightsPanel';
 
 const LAYERS = [
   {
@@ -33,22 +36,6 @@ const LAYERS = [
     info: 'Hillshade від ESRI Elevation Services. Показує напрямок та крутизну схилів. Включає аналіз ерозійних ризиків та придатності для обробітку.',
   },
 ];
-
-function InfoTooltip({ text }) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <span className="info-tooltip-wrap">
-      <span
-        className="info-icon"
-        onMouseEnter={() => setVisible(true)}
-        onMouseLeave={() => setVisible(false)}
-      >
-        i
-      </span>
-      {visible && <span className="info-tooltip">{text}</span>}
-    </span>
-  );
-}
 
 function AiPasswordModal({ onConfirm, onCancel }) {
   const [password, setPassword] = useState('');
@@ -109,8 +96,13 @@ export default function ReportPanel({ searchData }) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(null);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [weights, setWeights] = useState(loadSavedWeights);
+
+  useEffect(() => { saveWeights(weights); }, [weights]);
 
   if (!searchData) return null;
+
+  const weightsValid = totalImportance(weights) > 0;
 
   const toggleLayer = (key) => {
     setLayers(prev =>
@@ -157,6 +149,7 @@ export default function ReportPanel({ searchData }) {
         layers,
         aiEnabled,
         aiPassword,
+        weights,
       });
       clearInterval(interval);
       setProgress(100);
@@ -168,6 +161,8 @@ export default function ReportPanel({ searchData }) {
       const timedOut = e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT';
       if (e.response?.status === 401) {
         setError('Невірний пароль. AI-аналіз недоступний.');
+      } else if (e.response?.status === 400) {
+        setError('Сервер не прийняв ваги чинників. Скиньте їх до стандартних і спробуйте ще раз.');
       } else if (timedOut) {
         setError('Сервер не відповів за відведений час. Спробуйте зменшити кількість шарів або вимкнути AI-аналіз.');
       } else {
@@ -213,12 +208,14 @@ export default function ReportPanel({ searchData }) {
           <InfoTooltip text="Вмикає 6 аналізів від Claude AI: інфраструктура, рельєф, DEM, NDVI, ретроспектива, ухили. Кожен аналіз — окрема сторінка у PDF з текстовими висновками." />
         </label>
 
+        <WeightsPanel weights={weights} onChange={setWeights} disabled={loading} />
+
         {error && <div className="error-msg">{error}</div>}
 
         <button
           className="generate-btn"
           onClick={handleGenerateClick}
-          disabled={loading}
+          disabled={loading || !weightsValid}
         >
           {loading ? 'Генерація PDF...' : 'Завантажити PDF-звіт'}
         </button>

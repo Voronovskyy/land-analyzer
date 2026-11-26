@@ -22,6 +22,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,7 +54,8 @@ public class PdfReportService {
                                        Map<String, String> aiAnalyses,
                                        JsonObject climate, JsonObject infra,
                                        String dayLength, JsonObject country, JsonObject geoAddress,
-                                       JsonArray poiData, double[] cornerElevations, File annualChartFile) {
+                                       JsonArray poiData, double[] cornerElevations, File annualChartFile,
+                                       SuitabilityWeights weights) {
 
         Document document = new Document(PageSize.A4, 40, 40, 45, 40);
 
@@ -68,17 +70,19 @@ public class PdfReportService {
             Color mainColor = Color.decode(ConfigManager.getProperty("pdf.color.main"));
             Color accentColor = Color.decode(ConfigManager.getProperty("pdf.color.accent"));
 
-            double coverage = SuitabilityCalculator.coverage(elevation, infra, climate);
+            double coverage = SuitabilityCalculator.coverage(elevation, infra, climate, weights);
+            List<String> weightsNote = weightsNote(weights, elevation, infra, climate);
 
             // --- СТОРІНКА 1: ОБКЛАДИНКА ---
             buildCoverPage(document, title, area, priceUah, priceUsd,
-                    elevation, suitability, coverage, map3d, bf, mainColor, accentColor);
+                    elevation, suitability, coverage, weightsNote, map3d, bf, mainColor, accentColor);
 
             // --- СТОРІНКА 2: КЛІМАТ ТА ТЕХНІЧНІ МЕРЕЖІ ---
             document.newPage();
             addSectionBanner(document, "КЛІМАТИЧНИЙ ТА ТЕХНІКО-ГЕОГРАФІЧНИЙ ПАСПОРТ", bf, mainColor, 2);
             addExtendedDataTables(document, climate, infra, dayLength, country, geoAddress,
-                    weatherChart, infraAnnotated, elevation, suitability, bf, mainColor, accentColor);
+                    weatherChart, infraAnnotated, elevation, suitability, weights, weightsNote,
+                    bf, mainColor, accentColor);
 
             // --- КАРТОГРАФІЧНІ СТОРІНКИ ---
             if (mapScheme != null)
@@ -101,7 +105,7 @@ public class PdfReportService {
                         buildSlopeExtras(cornerElevations, boundaries, bf, mainColor, accentColor));
 
             // --- ПІДСУМОК ---
-            addSummaryPage(document, suitability, elevation, infra, climate,
+            addSummaryPage(document, suitability, elevation, infra, climate, weights, weightsNote,
                     geoAddress, bf, mainColor, accentColor);
 
             // --- ДОДАТОК: КООРДИНАТИ ---
@@ -119,13 +123,33 @@ public class PdfReportService {
         }
     }
 
+    /**
+     * Рядки про ваги під КП; порожньо, якщо ваги стандартні — тоді звіт
+     * виглядає як раніше. КП за стандартними вагами потрібен для порівняння:
+     * без нього два звіти на ту саму ділянку з різними КП виглядали б як помилка.
+     */
+    private List<String> weightsNote(SuitabilityWeights weights, double elevation,
+                                     JsonObject infra, JsonObject climate) {
+        if (weights.isStandard()) return List.of();
+        double standard = SuitabilityCalculator.calculate(elevation, infra, climate);
+        return List.of(
+                "Профіль ваг: " + weights.describe(),
+                String.format(Locale.US, "За стандартними вагами — %.0f%%", standard * 100));
+    }
+
+    private Paragraph noteLine(String text, BaseFont bf) {
+        Paragraph p = new Paragraph(text, new Font(bf, 8, Font.ITALIC, Color.GRAY));
+        p.setSpacingBefore(3f);
+        return p;
+    }
+
     // ─────────────────────────────────────────────────────────────
     //  ОБКЛАДИНКА
     // ─────────────────────────────────────────────────────────────
 
     private void buildCoverPage(Document doc, String title, String area, String priceUah,
                                 String priceUsd, double elevation, double suitability,
-                                double coverage,
+                                double coverage, List<String> weightsNote,
                                 File map3d, BaseFont bf, Color main, Color accent) throws Exception {
 
         addHeader(doc, bf);
@@ -176,7 +200,7 @@ public class PdfReportService {
         doc.add(statsGrid(area, priceUah, priceUsd, elevation, bf, statLabel, main, accent));
         doc.add(spacer(6));
 
-        doc.add(suitabilityRow(suitability, coverage, bf, main, accent));
+        doc.add(suitabilityRow(suitability, coverage, weightsNote, bf, main, accent));
         doc.add(spacer(10));
 
         if (map3d != null && map3d.exists()) {
@@ -220,8 +244,8 @@ public class PdfReportService {
         table.addCell(cell);
     }
 
-    private PdfPTable suitabilityRow(double suitability, double coverage, BaseFont bf,
-                                     Color main, Color accent) throws DocumentException {
+    private PdfPTable suitabilityRow(double suitability, double coverage, List<String> weightsNote,
+                                     BaseFont bf, Color main, Color accent) throws DocumentException {
         Color suitColor = suitability >= 0.9 ? accent
                 : suitability >= 0.65 ? COL_WARN
                 : COL_DANGER;
@@ -246,6 +270,7 @@ public class PdfReportService {
             cov.setSpacingBefore(3f);
             left.addElement(cov);
         }
+        for (String line : weightsNote) left.addElement(noteLine(line, bf));
         t.addCell(left);
 
         PdfPCell right = noBoderCell(suitColor, 10);
@@ -314,6 +339,7 @@ public class PdfReportService {
                                        String dayLength, JsonObject country, JsonObject geoAddress,
                                        File weatherChart, File infraAnnotated,
                                        double elevation, double suitability,
+                                       SuitabilityWeights weights, List<String> weightsNote,
                                        BaseFont bf, Color mainColor, Color accentColor) throws Exception {
         Font hFont = new Font(bf, 10, Font.BOLD, Color.WHITE);
         Font nFont = new Font(bf, 10, Font.NORMAL);
@@ -464,7 +490,9 @@ public class PdfReportService {
 
         // 4. Методологія розрахунку КП
         document.add(new Paragraph("4.  Методологія розрахунку коефіцієнта придатності (КП):", bFont));
-        addSuitabilityBreakdown(document, elevation, infra, climate, suitability, bf, mainColor, accentColor);
+        for (String line : weightsNote) document.add(noteLine(line, bf));
+        addSuitabilityBreakdown(document, elevation, infra, climate, suitability, weights,
+                bf, mainColor, accentColor);
 
         // 5. Аналіз транспортної доступності
         if (infraAnnotated != null && infraAnnotated.exists()) {
@@ -495,6 +523,7 @@ public class PdfReportService {
 
     private void addSuitabilityBreakdown(Document document, double elevation,
                                          JsonObject infra, JsonObject climate, double totalScore,
+                                         SuitabilityWeights weights,
                                          BaseFont bf, Color mainColor, Color accentColor) throws DocumentException {
         Font hFont = new Font(bf, 9, Font.BOLD, Color.WHITE);
         Font nFont = new Font(bf, 9, Font.NORMAL);
@@ -516,7 +545,7 @@ public class PdfReportService {
         addStyledCell(t, "Підстава", hFont, mainColor, false);
 
         SuitabilityCalculator.Factor[] factors =
-                SuitabilityCalculator.evaluate(elevation, infra, climate);
+                SuitabilityCalculator.evaluate(elevation, infra, climate, weights);
 
         for (int i = 0; i < factors.length; i++) {
             SuitabilityCalculator.Factor f = factors[i];
@@ -542,7 +571,7 @@ public class PdfReportService {
         addStyledCell(t, "100%", new Font(bf, 9, Font.BOLD, Color.WHITE), mainColor, true);
         addStyledCell(t, String.format(Locale.US, "%.0f%%", totalScore * 100), new Font(bf, 9, Font.BOLD, totalColor), mainColor, true);
         addStyledCell(t, String.format(Locale.US, "= %.2f", totalScore), new Font(bf, 9, Font.BOLD, Color.WHITE), mainColor, true);
-        double coverage = SuitabilityCalculator.coverage(elevation, infra, climate);
+        double coverage = SuitabilityCalculator.coverage(elevation, infra, climate, weights);
         String totalNote = coverage >= 1.0
                 ? "усі чинники виміряно"
                 : String.format(Locale.US,
@@ -742,7 +771,9 @@ public class PdfReportService {
      * без звернення до AI — щоб підсумок не міг розійтися з таблицями звіту.
      */
     private void addSummaryPage(Document doc, double suitability, double elevation,
-                                JsonObject infra, JsonObject climate, JsonObject geoAddress,
+                                JsonObject infra, JsonObject climate,
+                                SuitabilityWeights weights, List<String> weightsNote,
+                                JsonObject geoAddress,
                                 BaseFont bf, Color main, Color accent) throws DocumentException {
         doc.newPage();
         addSectionBanner(doc, "ПІДСУМОК ТА ЗАГАЛЬНА ОЦІНКА", bf, main, 10);
@@ -751,8 +782,11 @@ public class PdfReportService {
         Font n = new Font(bf, 10, Font.NORMAL, new Color(44, 62, 80));
         Font small = new Font(bf, 9, Font.ITALIC, Color.GRAY);
 
-        SuitabilityCalculator.Factor[] factors =
-                SuitabilityCalculator.evaluate(elevation, infra, climate);
+        // Чинник із вагою 0 користувач прибрав із КП — у підсумку його не згадуємо.
+        List<SuitabilityCalculator.Factor> factors = Arrays.stream(
+                        SuitabilityCalculator.evaluate(elevation, infra, climate, weights))
+                .filter(f -> f.weight() > 0)
+                .toList();
 
         // Загальний висновок
         String verdict = suitability >= 0.9 ? "висока" : suitability >= 0.65 ? "середня" : "знижена";
@@ -767,7 +801,7 @@ public class PdfReportService {
                 new Font(bf, 15, Font.BOLD, verdictColor));
         v.setSpacingBefore(4f);
         hc.addElement(v);
-        double coverage = SuitabilityCalculator.coverage(elevation, infra, climate);
+        double coverage = SuitabilityCalculator.coverage(elevation, infra, climate, weights);
         if (coverage < 1.0) {
             Paragraph cov = new Paragraph(
                     String.format(Locale.US,
@@ -777,6 +811,7 @@ public class PdfReportService {
             cov.setSpacingBefore(3f);
             hc.addElement(cov);
         }
+        for (String line : weightsNote) hc.addElement(noteLine(line, bf));
         String addr = buildAddressLine(geoAddress);
         if (!addr.isEmpty()) {
             Paragraph a = new Paragraph(addr, new Font(bf, 9, Font.NORMAL, Color.GRAY));

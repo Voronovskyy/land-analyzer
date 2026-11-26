@@ -49,6 +49,7 @@ There are no automated tests in this project — testing is manual via the runni
 - `GeoAnalysisUtil` — Shoelace formula + JTS for area/geometry; use `Locale.US` for all coordinate formatting
 - `LandAnalysisService` — UAH/USD price calculation; NGO rate read from `land.price.ngo_per_sqm` property
 - `SuitabilityCalculator` — weighted score from elevation, infrastructure, and climate data
+- `SuitabilityWeights` — user-set factor weights (importance 0–10 per factor, normalized server-side) and the named presets served by `GET /api/weight-presets`; `STANDARD` reproduces the original 15/20/15/10/20/20
 - `ClaudeAnalysisService` — Claude API client; 6 analysis roles; prompts loaded via `PromptLoader`
 - `PromptLoader` — reads `/prompts/<name>.md` from classpath, caches in `ConcurrentHashMap`; format: `role: <text>\n---\n<task with %f %f placeholders>`
 - `PdfReportService` — OpenPDF-based 6–8 page report with embedded Cyrillic font

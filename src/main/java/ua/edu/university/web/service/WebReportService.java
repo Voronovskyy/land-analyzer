@@ -203,7 +203,8 @@ public class WebReportService {
 
     // ── Report generation ────────────────────────────────────────────────
 
-    public byte[] generateReport(ReportRequest req) throws Exception {
+    /** @param weights ваги чинників КП, уже перевірені контролером */
+    public byte[] generateReport(ReportRequest req, SuitabilityWeights weights) throws Exception {
         String tempDir = "Reports/temp/" + UUID.randomUUID() + "/";
         new File(tempDir).mkdirs();
 
@@ -249,7 +250,7 @@ public class WebReportService {
                         tempDir + "weather.png");
             }
 
-            double suitability = SuitabilityCalculator.calculate(elevation, infraDetails, climateData);
+            double suitability = SuitabilityCalculator.calculate(elevation, infraDetails, climateData, weights);
 
             // Phase 2: map images + AI analyses
             Set<String> layers = new HashSet<>(req.getLayers() != null ? req.getLayers() : List.of());
@@ -362,7 +363,7 @@ public class WebReportService {
                     imgSlope, weatherChart, imgInfraAnnotated,
                     aiAnalyses, climateData, infraDetails,
                     dayLength, country, geoAddress,
-                    poiData, cornerElevations, annualChart);
+                    poiData, cornerElevations, annualChart, weights);
 
             return Files.readAllBytes(Paths.get(pdfPath));
 

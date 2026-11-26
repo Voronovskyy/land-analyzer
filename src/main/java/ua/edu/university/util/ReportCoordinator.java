@@ -243,7 +243,9 @@ public class ReportCoordinator {
                     layers.slope(), data.weatherChart(), layers.infraAnnotated(),
                     aiAnalyses, data.climate(), data.infra(), data.dayLength(),
                     data.country(), data.geoAddress(),
-                    data.poiData(), data.cornerElevations(), data.annualChart());
+                    data.poiData(), data.cornerElevations(), data.annualChart(),
+                    // Десктоп поки без вибору ваг — КП зі стандартними.
+                    SuitabilityWeights.STANDARD);
 
             finalizeAll(pdfPath, statusUpdater,
                     layers.scheme(), layers.terrain(), layers.dem(), layers.ndvi(),
