@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { generateReport } from '../api';
-import { loadSavedWeights, saveWeights, totalImportance } from '../weights';
+import { totalImportance } from '../weights';
 import InfoTooltip from './InfoTooltip';
-import WeightsPanel from './WeightsPanel';
 
 const LAYERS = [
   {
@@ -89,16 +88,13 @@ const progressLabel = (p, aiEnabled) => {
   return 'Готово!';
 };
 
-export default function ReportPanel({ searchData }) {
+export default function ReportPanel({ searchData, weights }) {
   const [layers, setLayers] = useState(['SCHEME', 'SATELLITE', 'TERRAIN']);
   const [aiEnabled, setAiEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(null);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [weights, setWeights] = useState(loadSavedWeights);
-
-  useEffect(() => { saveWeights(weights); }, [weights]);
 
   if (!searchData) return null;
 
@@ -207,8 +203,6 @@ export default function ReportPanel({ searchData }) {
           Аналіз AI (займає ~60 сек)
           <InfoTooltip text="Вмикає 6 аналізів від Claude AI: інфраструктура, рельєф, DEM, NDVI, ретроспектива, ухили. Кожен аналіз — окрема сторінка у PDF з текстовими висновками." />
         </label>
-
-        <WeightsPanel weights={weights} onChange={setWeights} disabled={loading} />
 
         {error && <div className="error-msg">{error}</div>}
 

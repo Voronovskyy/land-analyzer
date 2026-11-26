@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import SearchBar from './components/SearchBar';
 import MapView from './components/MapView';
 import PricePanel from './components/PricePanel';
+import PurposePanel from './components/PurposePanel';
 import ReportPanel from './components/ReportPanel';
 import ThreeDView from './components/ThreeDView';
 import { searchPlot } from './api';
+import { loadSavedWeights, saveWeights } from './weights';
 import './App.css';
 
 export default function App() {
@@ -13,6 +15,10 @@ export default function App() {
   const [error, setError] = useState(null);
   const [show3d, setShow3d] = useState(false);
   const [drawMode, setDrawMode] = useState(false);
+  // Ваги задає картка «Призначення ділянки», а читає панель звіту.
+  const [weights, setWeights] = useState(loadSavedWeights);
+
+  useEffect(() => { saveWeights(weights); }, [weights]);
 
   /** Повертає true, якщо ділянку знайдено — режим малювання це використовує,
    *  щоб не стирати намальовані точки після невдалої спроби. */
@@ -78,7 +84,8 @@ export default function App() {
               <button className="threed-btn" onClick={() => setShow3d(true)}>
                 3D Модель ділянки
               </button>
-              <ReportPanel searchData={searchData} />
+              <PurposePanel weights={weights} onChange={setWeights} />
+              <ReportPanel searchData={searchData} weights={weights} />
             </aside>
           )}
         </div>

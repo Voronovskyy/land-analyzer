@@ -72,15 +72,15 @@ ua.edu.university
 ```
 land-analyzer-web/               — React 19 + Vite
 └── src/
-    ├── App.jsx                  — головний компонент, стан пошуку
+    ├── App.jsx                  — головний компонент, стан пошуку й ваг чинників
     ├── api.js                   — axios-клієнт (timeout звіту 180 с)
     ├── weights.js               — чинники КП, стандартні ваги, збереження в localStorage
     └── components/
         ├── SearchBar.jsx        — поле пошуку
         ├── MapView.jsx          — iframe з HTML від /api/map + hero порожнього стану
         ├── PricePanel.jsx       — площа, висота, ціна, курс
-        ├── ReportPanel.jsx      — вибір шарів, AI-чекбокс, ваги, прогрес-бар
-        ├── WeightsPanel.jsx     — профілі й повзунки ваг чинників КП
+        ├── PurposePanel.jsx     — картка «Призначення ділянки»: профілі, смужка ваг, повзунки
+        ├── ReportPanel.jsx      — вибір шарів, AI-чекбокс, прогрес-бар
         ├── InfoTooltip.jsx      — підказка «i» біля шарів і чинників
         └── ThreeDView.jsx       — 3D-модель на HTML canvas (порт LandParcel3dVisualizer)
 ```
