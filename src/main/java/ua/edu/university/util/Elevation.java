@@ -25,6 +25,11 @@ public final class Elevation {
 
     /** Виміряну висоту форматує за шаблоном (Locale.US), невиміряну подає як «н/д». */
     public static String format(double elevation, String pattern) {
-        return isKnown(elevation) ? String.format(Locale.US, pattern, elevation) : "н/д";
+        return format(elevation, Locale.US, pattern);
+    }
+
+    /** Те саме в заданій локалі — для підписів, що мають збігатися з фронтендом («338,0 м»). */
+    public static String format(double elevation, Locale locale, String pattern) {
+        return isKnown(elevation) ? String.format(locale, pattern, elevation) : "н/д";
     }
 }

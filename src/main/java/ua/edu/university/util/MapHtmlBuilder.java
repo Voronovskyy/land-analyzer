@@ -15,6 +15,32 @@ public class MapHtmlBuilder {
     /** Групування тисяч пробілом, як у картці результату фронтенду. */
     private static final Locale UK = Locale.forLanguageTag("uk");
 
+    /**
+     * Стиль спливаючого вікна ділянки — як у картки «Результат аналізу» на
+     * фронтенді: заголовок, координати з міткою, сірі плитки з підписами.
+     * Кольори ті самі, що в App.css (iframe не бачить його змінних).
+     */
+    private static final String POPUP_CSS = String.join("\n",
+            "        .plot-popup .leaflet-popup-content-wrapper { padding: 0; border-radius: 12px; box-shadow: 0 10px 28px rgba(15, 21, 33, .18), 0 1px 3px rgba(15, 21, 33, .08); }",
+            "        .plot-popup .leaflet-popup-content { margin: 0; line-height: 1.35; }",
+            "        .plot-popup a.leaflet-popup-close-button { top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 6px; font: 18px/24px Arial, sans-serif; color: #95a5a6; }",
+            "        .plot-popup a.leaflet-popup-close-button:hover { background: #f0f2f5; color: #2c3e50; }",
+            "        .pp { width: 248px; padding: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #2c3e50; }",
+            "        .pp-title { padding-right: 28px; font-size: 15px; font-weight: 700; }",
+            "        .pp-coords { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; color: #7f8c8d; font-variant-numeric: tabular-nums; }",
+            "        .pp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }",
+            "        .pp-tile { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 8px; background: #f0f2f5; }",
+            "        .pp-wide { grid-column: 1 / -1; }",
+            "        .pp-label, .pp-sub { font-size: 11px; color: #7f8c8d; }",
+            "        .pp-value { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }",
+            "        .pp-wide .pp-value { font-size: 17px; }",
+            "        .pp-note { margin-top: 8px; padding: 7px 10px; border: 1px dashed #ccc; border-radius: 8px; font-size: 11.5px; color: #7f8c8d; text-wrap: balance; }");
+
+    /** Мітка місця — та сама іконка, що біля координат у картці результату. */
+    private static final String PIN_ICON = "<svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\""
+            + " stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+            + " aria-hidden=\"true\"><path d=\"M12 21s-7-7.6-7-12a7 7 0 1 1 14 0c0 4.4-7 12-7 12z\"/>"
+            + "<circle cx=\"12\" cy=\"9\" r=\"2.5\"/></svg>";
 
     /**
      * Головний метод побудови повної HTML-сторінки карти.
@@ -31,9 +57,11 @@ public class MapHtmlBuilder {
 
         // Пріоритет відображення: спочатку офіційний GeoJSON, потім ручні межі
         if (geoJson != null && !geoJson.isEmpty()) {
-            appendGeoJsonAnalysis(html, geoJson, areaM2, perimeterM, priceUah, priceUsd, rate, elevation, suitability);
+            appendGeoJsonLayer(html, geoJson);
+            appendPopup(html, "plotLayer", lat, lon, areaM2, perimeterM, priceUah, priceUsd, elevation);
         } else if (boundaries != null && !boundaries.isEmpty()) {
-            appendManualBoundariesAnalysis(html, boundaries, areaM2, perimeterM, priceUah, priceUsd, rate, elevation, suitability);
+            appendManualBoundariesLayer(html, boundaries);
+            appendPopup(html, "polygon", lat, lon, areaM2, perimeterM, priceUah, priceUsd, elevation);
         }
 
         appendHelperFunctions(html);
@@ -43,7 +71,7 @@ public class MapHtmlBuilder {
     }
 
     /**
-     * Додає мета-дані та підключає зовнішні бібліотеки (Leaflet, Turf.js).
+     * Додає мета-дані, підключає Leaflet і стилі спливаючого вікна ділянки.
      */
     private static void appendHeader(StringBuilder html) {
         html.append("<!DOCTYPE html>\n<html>\n<head>\n")
@@ -53,9 +81,7 @@ public class MapHtmlBuilder {
                 .append("    <style>\n")
                 .append("        body { padding: 0; margin: 0; overflow: hidden; }\n")
                 .append("        #map { height: 100vh; width: 100vw; transition: all 0.5s ease; }\n")
-                .append("        .light-popup .leaflet-popup-content-wrapper { background:transparent; border:none; box-shadow:none; padding:0; border-radius:10px; }\n")
-                .append("        .light-popup .leaflet-popup-content { margin:0; }\n")
-                .append("        .light-popup .leaflet-popup-tip-container { display:none; }\n")
+                .append(POPUP_CSS).append("\n")
                 .append("    </style>\n")
                 .append("</head>\n");
     }
@@ -97,12 +123,9 @@ public class MapHtmlBuilder {
     }
 
     /**
-     * Відображає ділянку на основі списку координат (ручне введення).
+     * Полігон ділянки з координат меж (введені точки, малювання, квадрат навколо адреси).
      */
-    private static void appendManualBoundariesAnalysis(StringBuilder html, List<Coordinate> boundaries,
-                                                       double areaM2, double perimeterM,
-                                                       double priceUah, double priceUsd, double rate,
-                                                       double elevation, double suitability) {
+    private static void appendManualBoundariesLayer(StringBuilder html, List<Coordinate> boundaries) {
         StringBuilder pts = new StringBuilder("[");
         for (Coordinate c : boundaries) {
             pts.append(String.format(Locale.US, "[%f, %f],", c.getLatitude(), c.getLongitude()));
@@ -111,111 +134,70 @@ public class MapHtmlBuilder {
 
         html.append("        var manualPoints = ").append(pts).append(";\n")
                 .append("        var polygon = L.polygon(manualPoints,{color:'#e74c3c',fillColor:'#e74c3c',weight:2.5,fillOpacity:0.15}).addTo(map);\n")
-                .append("        window.plotLayer = polygon;\n")
-                // Площа й периметр з бекенду (GeoAnalysisUtil), а не з браузера:
-                // turf.area і map.distance рахували на кулях різного радіуса й
-                // розходились із карткою результату та 3D (1,0083 проти 1,0061 га).
-                .append(String.format(Locale.US, "        var areaM2 = %.2f;\n", areaM2))
-                .append(String.format(Locale.US, "        var perimM = %.2f;\n", perimeterM))
-                .append("        var ctr = polygon.getBounds().getCenter();\n")
-                .append("        var ctrStr = ctr.lat.toFixed(5)+', '+ctr.lng.toFixed(5);\n")
-                .append("        var popupContent = `")
-                .append("<div style='font-family:\"Segoe UI\",Arial,sans-serif;width:252px;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.15);'>")
-                // Header
-                .append("<div style='background:#27ae60;padding:12px 16px;'>")
-                .append("<div style='color:rgba(255,255,255,.75);font-size:9px;font-weight:700;letter-spacing:1.5px;'>&#128205; ЗЕМЕЛЬНА ДІЛЯНКА · GPS</div>")
-                .append("<div style='color:#fff;font-size:11px;margin-top:4px;font-family:monospace;opacity:.9;'>${ctrStr}</div>")
-                .append("</div>")
-                // Area + Elevation row
-                .append("<div style='display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #f0f0f0;'>")
-                .append("<div style='padding:11px 14px;border-right:1px solid #f0f0f0;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128210; ПЛОЩА</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${(areaM2/10000).toLocaleString('uk-UA',{minimumFractionDigits:4,maximumFractionDigits:4})} га</div>")
-                .append("<div style='color:#bdc3c7;font-size:9px;margin-top:1px;'>${Math.round(areaM2).toLocaleString('uk-UA')} м²</div>")
-                .append("</div>")
-                .append("<div style='padding:11px 14px;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#9968; ВИСОТА</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>")
-                .append(Elevation.format(elevation, "%.1f м")).append("</div>")
-                .append("<div style='color:#bdc3c7;font-size:9px;margin-top:1px;'>WGS84</div>")
-                .append("</div>")
-                .append("</div>")
-                // Perimeter
-                .append("<div style='padding:10px 14px;border-bottom:1px solid #f0f0f0;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128207; ПЕРИМЕТР</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${Math.round(perimM).toLocaleString('uk-UA')} м</div>")
-                .append("</div>")
-                // Price
-                .append("<div style='padding:11px 14px;border-bottom:1px solid #f0f0f0;background:#f9fffe;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128176; ОЦІНОЧНА ВАРТІСТЬ</div>")
-                .append(String.format(UK, "<div style='color:#27ae60;font-size:18px;font-weight:700;margin-top:4px;'>%,.0f ₴</div>", priceUah))
-                .append(String.format(UK, "<div style='color:#95a5a6;font-size:11px;margin-top:2px;'>&#8776; $%,.0f USD</div>", priceUsd))
-                .append("</div>")
-                // Suitability
-                .append("<div style='padding:11px 14px;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>ПРИДАТНІСТЬ</div>")
-                .append("<div style='color:#7f8c8d;font-size:11px;font-style:italic;margin-top:4px;'>Розраховується у повному звіті</div>")
-                .append("</div>")
-                .append("</div>`;\n")
-                .append("        polygon.bindPopup(popupContent,{maxWidth:280,className:'light-popup'}).openPopup();\n")
-                .append("        map.fitBounds(polygon.getBounds(), {maxZoom: 17, padding: [40, 40]});\n");
+                .append("        window.plotLayer = polygon;\n");
     }
 
     /**
-     * Відображає ділянку на основі GeoJSON даних (з Кадастру).
+     * Ділянка з GeoJSON: межі з кадастру або, якщо шукали за адресою, контур
+     * об'єкта з OpenStreetMap (Nominatim). Тому джерело меж вікно не підписує:
+     * стара позначка «ДЗК» стояла й на контурах будинків з OSM.
      */
-    private static void appendGeoJsonAnalysis(StringBuilder html, String geoJson, double areaM2, double perimeterM, double priceUah,
-                                              double priceUsd, double rate, double elevation, double suitability) {
+    private static void appendGeoJsonLayer(StringBuilder html, String geoJson) {
         html.append("        var geojsonData = ").append(geoJson).append(";\n")
                 .append("        var plotLayer = L.geoJson(geojsonData,{style:{color:'#e74c3c',fillColor:'#e74c3c',weight:2.5,fillOpacity:0.15}}).addTo(map);\n")
-                .append("        window.plotLayer = plotLayer;\n")
-                // Площа й периметр з бекенду (GeoAnalysisUtil), а не з браузера:
-                // turf.area і map.distance рахували на кулях різного радіуса й
-                // розходились із карткою результату та 3D (1,0083 проти 1,0061 га).
-                .append(String.format(Locale.US, "        var areaM2 = %.2f;\n", areaM2))
-                .append(String.format(Locale.US, "        var perimM = %.2f;\n", perimeterM))
-                .append("        var ctr = plotLayer.getBounds().getCenter();\n")
-                .append("        var ctrStr = ctr.lat.toFixed(5)+', '+ctr.lng.toFixed(5);\n")
-                .append("        var popupContent = `")
-                .append("<div style='font-family:\"Segoe UI\",Arial,sans-serif;width:252px;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.15);'>")
-                // Header
-                .append("<div style='background:#27ae60;padding:12px 16px;'>")
-                .append("<div style='color:rgba(255,255,255,.75);font-size:9px;font-weight:700;letter-spacing:1.5px;'>&#128205; ЗЕМЕЛЬНА ДІЛЯНКА · ДЗК</div>")
-                .append("<div style='color:#fff;font-size:11px;margin-top:4px;font-family:monospace;opacity:.9;'>${ctrStr}</div>")
+                .append("        window.plotLayer = plotLayer;\n");
+    }
+
+    /**
+     * Спливаюче вікно ділянки, спільне для обох джерел меж.
+     * <p>
+     * Числа форматуються тут, у Java, за тими самими правилами, що й картка
+     * результату (кома в дробах, пробіл між тисячами): Intl у WebView
+     * desktop-версії може не мати української локалі. Площа й периметр — з
+     * бекенду (GeoAnalysisUtil), а не з браузера: turf.area і map.distance
+     * рахували на кулях різного радіуса й розходились із карткою та 3D.
+     * <p>
+     * Вікно відкривається після fitBounds, а сам fitBounds — без анімації. Раніше Leaflet
+     * підсував карту під вікно ще для початкового виду, а fitBounds потім
+     * зсував її назад, тож на вузькій карті верх вікна з хрестиком опинявся
+     * за краєм.
+     */
+    private static void appendPopup(StringBuilder html, String layerVar,
+                                    double lat, double lon, double areaM2, double perimeterM,
+                                    double priceUah, double priceUsd, double elevation) {
+        StringBuilder p = new StringBuilder("<div class=\"pp\">")
+                .append("<div class=\"pp-title\">Земельна ділянка</div>")
+                .append("<div class=\"pp-coords\">").append(PIN_ICON)
+                .append(String.format(Locale.US, "%.6f, %.6f", lat, lon)).append("</div>")
+                .append("<div class=\"pp-grid\">")
+                .append(tile(true, "Площа", String.format(UK, "%.4f га", areaM2 / 10000),
+                        String.format(UK, "%,.0f м²", areaM2)))
+                .append(tile(false, "Периметр", String.format(UK, "%,.0f м", perimeterM), null))
+                .append(tile(false, "Висота", Elevation.format(elevation, UK, "%.1f м"), "над рівнем моря"))
+                .append(priceUah > 0
+                        ? tile(true, "Оціночна вартість", String.format(UK, "%,.0f ₴", priceUah),
+                                priceUsd > 0 ? String.format(UK, "≈ $%,.0f", priceUsd) : null)
+                        : tile(true, "Оціночна вартість", "немає даних", null))
                 .append("</div>")
-                // Area + Elevation row
-                .append("<div style='display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #f0f0f0;'>")
-                .append("<div style='padding:11px 14px;border-right:1px solid #f0f0f0;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128210; ПЛОЩА</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${(areaM2/10000).toLocaleString('uk-UA',{minimumFractionDigits:4,maximumFractionDigits:4})} га</div>")
-                .append("<div style='color:#bdc3c7;font-size:9px;margin-top:1px;'>${Math.round(areaM2).toLocaleString('uk-UA')} м²</div>")
-                .append("</div>")
-                .append("<div style='padding:11px 14px;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#9968; ВИСОТА</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>")
-                .append(Elevation.format(elevation, "%.1f м")).append("</div>")
-                .append("<div style='color:#bdc3c7;font-size:9px;margin-top:1px;'>WGS84</div>")
-                .append("</div>")
-                .append("</div>")
-                // Perimeter
-                .append("<div style='padding:10px 14px;border-bottom:1px solid #f0f0f0;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128207; ПЕРИМЕТР</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${Math.round(perimM).toLocaleString('uk-UA')} м</div>")
-                .append("</div>")
-                // Price
-                .append("<div style='padding:11px 14px;border-bottom:1px solid #f0f0f0;background:#f9fffe;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128176; ОЦІНОЧНА ВАРТІСТЬ</div>")
-                .append(String.format(UK, "<div style='color:#27ae60;font-size:18px;font-weight:700;margin-top:4px;'>%,.0f ₴</div>", priceUah))
-                .append(String.format(UK, "<div style='color:#95a5a6;font-size:11px;margin-top:2px;'>&#8776; $%,.0f USD</div>", priceUsd))
-                .append("</div>")
-                // Suitability
-                .append("<div style='padding:11px 14px;'>")
-                .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>ПРИДАТНІСТЬ</div>")
-                .append("<div style='color:#7f8c8d;font-size:11px;font-style:italic;margin-top:4px;'>Розраховується у повному звіті</div>")
-                .append("</div>")
-                .append("</div>`;\n")
-                .append("        plotLayer.bindPopup(popupContent,{maxWidth:280,className:'light-popup'}).openPopup();\n")
-                .append("        map.fitBounds(plotLayer.getBounds(), {maxZoom: 17, padding: [40, 40]});\n");
+                .append("<div class=\"pp-note\">Коефіцієнт придатності розраховується у PDF-звіті</div>")
+                .append("</div>");
+
+        // Відступ згори — під кнопки над картою (зум, «Намалювати ділянку» у
+        // веб-версії, перемикач шарів): без нього на телефоні вікно ставало
+        // під самий верх, і кнопки накривали його заголовок.
+        html.append("        ").append(layerVar).append(".bindPopup(`").append(p)
+                .append("`, {maxWidth: 300, className: 'plot-popup', autoPanPaddingTopLeft: [10, 64]});\n")
+                .append("        map.fitBounds(").append(layerVar)
+                .append(".getBounds(), {maxZoom: 17, padding: [40, 40], animate: false});\n")
+                .append("        ").append(layerVar).append(".openPopup();\n");
+    }
+
+    private static String tile(boolean wide, String label, String value, String sub) {
+        return "<div class=\"pp-tile" + (wide ? " pp-wide" : "") + "\">"
+                + "<span class=\"pp-label\">" + label + "</span>"
+                + "<span class=\"pp-value\">" + value + "</span>"
+                + (sub != null ? "<span class=\"pp-sub\">" + sub + "</span>" : "")
+                + "</div>";
     }
 
     /**

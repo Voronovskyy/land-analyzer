@@ -1,8 +1,5 @@
-import { useState } from 'react';
-
-export default function SearchBar({ onSearch, loading }) {
-  const [query, setQuery] = useState('');
-
+/** Поле пошуку. Текст тримає App: стартовий екран підставляє в нього приклади. */
+export default function SearchBar({ query, onQueryChange, onSearch, loading }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (query.trim()) onSearch(query.trim());
@@ -19,7 +16,7 @@ export default function SearchBar({ onSearch, loading }) {
         <input
           type="text"
           value={query}
-          onChange={e => setQuery(e.target.value)}
+          onChange={e => onQueryChange(e.target.value)}
           placeholder="Адреса, кадастровий номер або координати (lat,lon; lat,lon; …)"
           aria-label="Пошук ділянки"
           disabled={loading}
@@ -28,7 +25,7 @@ export default function SearchBar({ onSearch, loading }) {
           <button
             type="button"
             className="search-clear"
-            onClick={() => setQuery('')}
+            onClick={() => onQueryChange('')}
             aria-label="Очистити пошук"
             title="Очистити"
           >

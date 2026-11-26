@@ -3,6 +3,7 @@ import { getMapHtml } from '../api';
 import { waitForMap, getMap, renderDrawLayer, clearDrawLayer } from '../mapBridge';
 import { pointsToQuery } from '../geo';
 import DrawToolbar from './DrawToolbar';
+import StartScreen from './StartScreen';
 
 // Порожня карта для малювання «з нуля»: /api/map без boundaries та geoJson
 // віддає чисту карту — MapHtmlBuilder просто пропускає рендер полігону.
@@ -12,7 +13,7 @@ const BLANK_MAP = { lat: 49.8397, lon: 24.0297 };
 // тому відсуваємо камеру вже після завантаження, через міст до карти.
 const BLANK_MAP_ZOOM = 13;
 
-export default function MapView({ data, drawMode, busy, onStartDraw, onCancelDraw, onFinishDraw, frameRef }) {
+export default function MapView({ data, drawMode, busy, onStartDraw, onCancelDraw, onFinishDraw, onExample, frameRef }) {
   const iframeRef = useRef(null);
   // Той самий iframe потрібен і згори: панель звіту перемикає через нього шари карти.
   const attachIframe = useCallback(el => {
@@ -59,6 +60,9 @@ export default function MapView({ data, drawMode, busy, onStartDraw, onCancelDra
     const ctx = getMap(iframeRef.current);
     if (!ctx) return;
     const { map } = ctx;
+    // Вікно ділянки закриває середину карти, а перший клік по ній і закрив би
+    // його, і поставив би зайву точку.
+    map.closePopup();
 
     const onClick = e => setPoints(prev => [...prev, { lat: e.latlng.lat, lng: e.latlng.lng }]);
     map.on('click', onClick);
@@ -92,30 +96,7 @@ export default function MapView({ data, drawMode, busy, onStartDraw, onCancelDra
 
   // ── Порожній стан ──────────────────────────────────────────────────────
   if (!source) {
-    return (
-      <div className="map-placeholder">
-        <div className="map-hero">
-          <svg className="map-hero-icon" width="52" height="52" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M12 22s7-7.58 7-13A7 7 0 0 0 5 9c0 5.42 7 13 7 13Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-            <circle cx="12" cy="9" r="2.5" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
-          <h2>Знайдіть земельну ділянку</h2>
-          <p>
-            Введіть адресу, кадастровий номер або координати меж —
-            отримаєте карту, оцінку вартості та PDF-звіт з аналізом
-            рельєфу, клімату та інфраструктури.
-          </p>
-          <ul className="map-hero-examples">
-            <li><span>Адреса</span>вул. Хрещатик 1, Київ</li>
-            <li><span>Кадастровий номер</span>3221800000:04:001:0123</li>
-            <li><span>Координати меж</span>49.77,24.04; 49.78,24.05; 49.77,24.06</li>
-          </ul>
-          <button className="hero-draw-btn" onClick={onStartDraw}>
-            або намалюйте ділянку на карті
-          </button>
-        </div>
-      </div>
-    );
+    return <StartScreen busy={busy} onExample={onExample} onStartDraw={onStartDraw} />;
   }
 
   return (

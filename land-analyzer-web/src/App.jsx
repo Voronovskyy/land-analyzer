@@ -15,6 +15,8 @@ const ThreeDView = lazy(() => import('./components/ThreeDView'));
 
 export default function App() {
   const [searchData, setSearchData] = useState(null);
+  // Текст пошуку тут, а не в SearchBar: приклад зі стартового екрана має в ньому з'явитись.
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [show3d, setShow3d] = useState(false);
@@ -68,10 +70,15 @@ export default function App() {
     }
   };
 
-  const handleFinishDraw = async (query) => {
-    const ok = await runSearch(query, true);
+  const handleFinishDraw = async (drawnQuery) => {
+    const ok = await runSearch(drawnQuery, true);
     if (ok) setDrawMode(false);
     return ok;
+  };
+
+  const runExample = (example) => {
+    setQuery(example);
+    runSearch(example);
   };
 
   return (
@@ -90,7 +97,7 @@ export default function App() {
             <span className="brand-subtitle">Інтелектуальна система геоаналізу</span>
           </div>
         </div>
-        <SearchBar onSearch={runSearch} loading={loading} />
+        <SearchBar query={query} onQueryChange={setQuery} onSearch={runSearch} loading={loading} />
       </header>
 
       <main className="app-main">
@@ -106,6 +113,7 @@ export default function App() {
               onStartDraw={() => { setError(null); setDrawMode(true); }}
               onCancelDraw={() => setDrawMode(false)}
               onFinishDraw={handleFinishDraw}
+              onExample={runExample}
             />
           </div>
 
