@@ -107,6 +107,12 @@ public class MapHtmlBuilder {
                 .append("        var slopeLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', {maxZoom:16});\n")
                 // Створення об'єкта карти
                 .append(String.format(Locale.US, "        var map = L.map('map', { center: [%f, %f], zoom: %d, layers: [osm] });\n", lat, lon, zoom))
+                // Leaflet при кліку ставить фокус на карту (стрілки й +/− з клавіатури),
+                // а focus() прокручує до елемента й сторінку, в яку вбудовано iframe.
+                // Карта вища за вікно, тож сторінка з'їжджала на ~80 px і шапка з
+                // пошуком зникала; Leaflet відновлює прокрутку лише свого вікна.
+                // Фокус лишається, прокрутки немає; Tab з клавіатури прокручує як слід.
+                .append("        (function (el) { var focus = el.focus; el.focus = function () { focus.call(el, { preventScroll: true }); }; })(map.getContainer());\n")
                 // Реєстрація шарів для керування через Java
                 .append("        var layers = {\n")
                 .append("            'osm': osm, 'satellite': satellite, 'terrainGroup': terrainGroup,\n")
