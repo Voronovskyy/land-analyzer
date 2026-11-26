@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { downloadUrl, generateReport } from '../api';
+import { placeLabel } from '../format';
 import { LAYERS, estimatePages } from '../layers';
 import { presetNameById, profileName, totalImportance } from '../weights';
 import InfoTooltip from './InfoTooltip';
@@ -36,15 +37,15 @@ const progressLabel = (p, aiEnabled) => {
 
 const formatTime = (date) => date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
 
-export default function ReportPanel({ searchData, weights, presets, onPreviewLayer }) {
+export default function ReportPanel({
+  searchData, weights, presets, onPreviewLayer, reports, onReportsChange,
+}) {
   const [layers, setLayers] = useState(['SCHEME', 'SATELLITE', 'TERRAIN']);
   const [aiEnabled, setAiEnabled] = useState(false);
   const [aiPassword, setAiPassword] = useState(loadAiPassword);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(null);
-  // Звіти цієї сесії: щоб порівняти профілі ваг, не шукаючи файли в завантаженнях.
-  const [reports, setReports] = useState([]);
   const passwordRef = useRef(null);
 
   if (!searchData) return null;
@@ -114,11 +115,13 @@ export default function ReportPanel({ searchData, weights, presets, onPreviewLay
         // Назва з відповіді сервера — та сама, що надрукована в PDF.
         profile: presetNameById(result.profileId, presets) ?? profile,
         pages: result.pages,
-        place: `${searchData.lat.toFixed(4)}, ${searchData.lon.toFixed(4)}`,
+        place: placeLabel(searchData.lat, searchData.lon),
       };
+      // Звіти сесії живуть в App: щоб порівняти профілі ваг, не шукаючи файли в
+      // завантаженнях, а картка результату бачила КП останнього звіту.
       const next = [report, ...reports];
       next.slice(MAX_REPORTS).forEach(r => URL.revokeObjectURL(r.url));
-      setReports(next.slice(0, MAX_REPORTS));
+      onReportsChange(next.slice(0, MAX_REPORTS));
 
       await new Promise(r => setTimeout(r, 400));
     } catch (e) {

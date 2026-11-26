@@ -6,6 +6,7 @@ import PurposePanel from './components/PurposePanel';
 import ReportPanel from './components/ReportPanel';
 import ThreeDView from './components/ThreeDView';
 import { getWeightPresets, searchPlot } from './api';
+import { placeLabel } from './format';
 import { showBaseLayer } from './mapBridge';
 import { FALLBACK_PRESETS, loadSavedWeights, saveWeights } from './weights';
 import './App.css';
@@ -21,6 +22,12 @@ export default function App() {
   const [presets, setPresets] = useState(FALLBACK_PRESETS);
   // Iframe карти: панель звіту через нього показує обраний шар на карті.
   const mapFrameRef = useRef(null);
+  // Готові звіти сесії: їх показує панель звіту, а КП останнього для поточної
+  // ділянки — картка результату.
+  const [reports, setReports] = useState([]);
+  const latestReport = searchData
+    ? reports.find(r => r.place === placeLabel(searchData.lat, searchData.lon))
+    : null;
 
   useEffect(() => { saveWeights(weights); }, [weights]);
 
@@ -67,20 +74,25 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <div className="header-content">
-          <div className="header-titles">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 strokeWidth="2" strokeLinejoin="round">
+              <path d="M4 8.5 13 4l7 5.5-4 10.5L5 17z" />
+              <circle cx="12" cy="11.5" r="2" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <div className="brand-text">
             <h1>Аналіз земельних ділянок</h1>
-            <span className="subtitle">Інтелектуальна система геоаналізу</span>
+            <span className="brand-subtitle">Інтелектуальна система геоаналізу</span>
           </div>
         </div>
+        <SearchBar onSearch={runSearch} loading={loading} />
       </header>
 
       <main className="app-main">
-        <div className="search-section">
-          <SearchBar onSearch={runSearch} loading={loading} />
-          {error && <div className="error-banner">{error}</div>}
-        </div>
+        {error && <div className="error-banner" role="alert">{error}</div>}
 
         <div className={searchData ? 'content-grid' : 'content-grid content-grid--empty'}>
           <div className="map-section">
@@ -97,16 +109,19 @@ export default function App() {
 
           {searchData && (
             <aside className="side-panel">
-              <PricePanel data={searchData} />
-              <button className="threed-btn" onClick={() => setShow3d(true)}>
-                3D Модель ділянки
-              </button>
+              <PricePanel
+                data={searchData}
+                latestReport={latestReport}
+                onOpen3d={() => setShow3d(true)}
+              />
               <PurposePanel weights={weights} onChange={setWeights} presets={presets} />
               <ReportPanel
                 searchData={searchData}
                 weights={weights}
                 presets={presets}
                 onPreviewLayer={previewLayer}
+                reports={reports}
+                onReportsChange={setReports}
               />
             </aside>
           )}

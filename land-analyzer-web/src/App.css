@@ -60,36 +60,48 @@ body {
   min-height: 100vh;
 }
 
-.app-header {
-  background: linear-gradient(135deg, var(--color-dark) 0%, var(--color-primary) 100%);
-  color: #fff;
-  padding: 16px 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
-.header-content {
+/* Верхня панель: бренд і пошук в одному рядку, на білій поверхні — як картки нижче. */
+.topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 24px;
+  padding: 12px 20px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
-.header-titles {
-  flex: 1;
-  text-align: left;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
-.header-titles h1 {
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--color-primary-bright), var(--color-primary-hover));
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(39, 174, 96, 0.35);
+}
+
+.brand-text h1 {
   margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-dark);
 }
 
-.header-titles .subtitle {
-  font-size: 13px;
-  opacity: 0.85;
+.brand-subtitle {
   display: block;
-  margin-top: 2px;
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--color-gray);
 }
 
 .app-main {
@@ -118,51 +130,120 @@ body {
 }
 
 /* ── Search ── */
-.search-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .search-bar {
   display: flex;
-  gap: 8px;
-}
-
-.search-bar input {
   flex: 1;
-  padding: 10px 14px;
+  gap: 8px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 13px;
+  color: var(--color-gray);
+  pointer-events: none;
+}
+
+.search-field input {
+  width: 100%;
+  height: 42px;
+  padding: 0 38px 0 38px;
   border: 1px solid var(--color-border-input);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  background: #f7f8fa;
+  font: inherit;
   font-size: 14px;
+  color: var(--color-dark);
   outline: none;
-  transition: border-color 0.2s;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
 
-.search-bar input:focus {
+.search-field input:focus {
   border-color: var(--color-primary);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.15);
 }
 
-.search-bar button {
-  padding: 10px 20px;
-  background: var(--color-primary);
-  color: #fff;
+.search-clear {
+  position: absolute;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--color-gray);
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: var(--color-bg);
+  color: var(--color-dark);
+}
+
+.search-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 22px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-primary);
+  font: inherit;
   font-size: 14px;
   font-weight: 600;
-  cursor: pointer;
+  color: #fff;
   white-space: nowrap;
-  transition: background 0.2s;
+  cursor: pointer;
+  transition: background 0.2s, opacity 0.2s;
 }
 
-.search-bar button:hover:not(:disabled) {
+.search-submit:hover:not(:disabled) {
   background: var(--color-primary-hover);
 }
 
-.search-bar button:disabled {
-  background: var(--color-gray-light);
+/* Порожнє поле: кнопка лишається брендовою, лише блідшою — сіра виглядала зламаною. */
+.search-submit:disabled {
+  opacity: 0.55;
   cursor: not-allowed;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .search-bar {
+    flex-basis: 100%;
+    max-width: none;
+  }
 }
 
 .error-banner {
@@ -415,58 +496,97 @@ body {
   gap: 12px;
 }
 
-/* ── Price Panel ── */
-.price-panel {
+/* ── Result Panel ── */
+.result-panel {
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   padding: 16px;
   box-shadow: var(--shadow-card);
 }
 
-.price-panel h3 {
+.result-panel h3 {
   font-size: 15px;
   font-weight: 700;
   color: var(--color-dark);
-  margin-bottom: 10px;
 }
 
-.coords {
+.result-coords {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--color-gray);
-  font-family: monospace;
-  margin-bottom: 12px;
 }
 
-.suitability-pending {
-  margin-bottom: 10px;
-  font-size: 13px;
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 10px;
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.stat-tile--wide {
+  grid-column: 1 / -1;
+}
+
+.stat-label {
+  font-size: 11.5px;
   color: var(--color-gray);
-  font-style: italic;
 }
 
-.info-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.info-table tr + tr td {
-  border-top: 1px solid var(--color-bg);
-}
-
-.info-table td {
-  padding: 6px 4px;
-}
-
-.info-table .label {
-  color: var(--color-gray);
-  width: 40%;
-}
-
-.info-table .value {
+.stat-value {
+  font-size: 17px;
   font-weight: 600;
   color: var(--color-dark);
-  text-align: right;
+}
+
+.stat-tile--wide .stat-value {
+  font-size: 20px;
+}
+
+.stat-sub {
+  font-size: 11.5px;
+  color: var(--color-gray);
+}
+
+.result-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  border: 1px dashed var(--color-border-input);
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
+  color: var(--color-gray);
+}
+
+.result-score.has-score {
+  border: 1px solid var(--color-primary);
+  background: #eafaf1;
+  color: var(--color-dark);
+}
+
+.result-score strong {
+  font-size: 14px;
+  color: var(--color-dark);
+}
+
+.result-score-meta {
+  font-size: 11.5px;
+  color: var(--color-gray);
 }
 
 /* ── Report Panel ── */
@@ -1091,23 +1211,28 @@ body {
   text-align: center;
 }
 
-/* ── 3D Button ── */
+/* ── 3D Button (вторинна дія картки результату) ── */
 .threed-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  padding: 10px;
-  background: linear-gradient(135deg, var(--color-dark-deep) 0%, var(--color-dark) 100%);
-  color: var(--color-primary-bright);
-  border: 1px solid var(--color-primary);
+  padding: 9px;
+  border: 1px solid var(--color-border-input);
   border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font: inherit;
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-dark);
   cursor: pointer;
-  letter-spacing: 0.3px;
-  transition: background 0.2s, box-shadow 0.2s;
+  transition: border-color 0.15s, color 0.15s;
 }
+
 .threed-btn:hover {
-  background: linear-gradient(135deg, var(--color-dark) 0%, var(--color-dark-deep) 100%);
-  box-shadow: 0 0 10px rgba(39, 174, 96, 0.3);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 /* ── 3D Overlay ── */
