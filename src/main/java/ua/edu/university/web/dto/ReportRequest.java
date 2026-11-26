@@ -10,7 +10,11 @@ public class ReportRequest {
     private String areaHa;
     private String priceUah;
     private String priceUsd;
-    private double elevation;
+    /**
+     * null — висоту не виміряно. Примітив тут не годиться: Jackson перетворив
+     * би null на 0.0, і ділянка отримала б «0 м, висока ймовірність підтоплення».
+     */
+    private Double elevation;
     private double suitability;
     private String geoJson;
     private List<SearchResponse.LatLon> boundaries;
@@ -36,8 +40,8 @@ public class ReportRequest {
     public String getPriceUsd() { return priceUsd; }
     public void setPriceUsd(String priceUsd) { this.priceUsd = priceUsd; }
 
-    public double getElevation() { return elevation; }
-    public void setElevation(double elevation) { this.elevation = elevation; }
+    public Double getElevation() { return elevation; }
+    public void setElevation(Double elevation) { this.elevation = elevation; }
 
     public double getSuitability() { return suitability; }
     public void setSuitability(double suitability) { this.suitability = suitability; }

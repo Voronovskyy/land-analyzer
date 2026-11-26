@@ -89,7 +89,8 @@ function draw(canvas, boundaries, elevation, rotAngle) {
     yP.push(centerY - (rdx + rdy) * 0.40);
   }
 
-  const depth = Math.min(28, Math.max(14, elevation / 20));
+  // Невідома висота (null) — мінімальна екструзія.
+  const depth = elevation != null ? Math.min(28, Math.max(14, elevation / 20)) : 14;
 
   // Side faces
   for (let i = 0; i < n; i++) {
@@ -208,7 +209,7 @@ function drawInfoBar(ctx, W, H, lats, lons, elevation, centerLat) {
     `ШИРИНА  ${widthM.toFixed(0)} м`,
     `ДОВЖИНА  ${heightM.toFixed(0)} м`,
     `ПЕРИМЕТР  ${perim.toFixed(0)} м`,
-    `ВИСОТА  ${elevation.toFixed(1)} м`,
+    `ВИСОТА  ${elevation != null ? `${elevation.toFixed(1)} м` : 'н/д'}`,
   ].forEach((t, i) => ctx.fillText(t, col * i + 8, y0 + 14));
 
   ctx.fillStyle = '#27ae60'; ctx.font = 'bold 9px Arial';

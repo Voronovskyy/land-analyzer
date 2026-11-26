@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ua.edu.university.model.Coordinate;
 import ua.edu.university.util.ConfigManager;
+import ua.edu.university.util.Elevation;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -39,6 +40,10 @@ public class ElevationApiService extends BaseApiService {
     /**
      * Точки незалежні одна від одної, а послідовний обхід ставив чотири
      * запити з ретраями підряд на критичний шлях генерації звіту.
+     *
+     * @return висоти в порядку точок, або null, якщо хоч одну не виміряно:
+     *         перепад і ухил з неповного набору кутів вийшли б заниженими,
+     *         а звіт подав би їх як виміряні
      */
     public double[] getMultipleElevations(List<Coordinate> points) {
         List<CompletableFuture<Double>> futures = points.stream()
@@ -48,15 +53,16 @@ public class ElevationApiService extends BaseApiService {
 
         double[] result = new double[points.size()];
         for (int i = 0; i < points.size(); i++) {
-            // getElevation сам ловить усі помилки і віддає дефолт, тож join не кине.
+            // getElevation сам ловить усі помилки, тож join не кине.
             result[i] = futures.get(i).join();
+            if (!Elevation.isKnown(result[i])) return null;
         }
         return result;
     }
 
+    /** @return висота в метрах, або {@link Elevation#UNKNOWN}, якщо сервіс не відповів */
     public double getElevation(double lat, double lon) {
         String baseUrl = ConfigManager.getProperty("api.elevation.url");
-        double defaultElevation = ConfigManager.getDoubleProperty("api.elevation.default");
         String url = baseUrl + lat + "," + lon;
 
         for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
@@ -93,7 +99,9 @@ public class ElevationApiService extends BaseApiService {
             }
         }
 
-        logger.error("Всі {} спроби отримати висоту невдалі, використовується дефолтне значення {} м", MAX_RETRIES, defaultElevation);
-        return defaultElevation;
+        // Раніше тут поверталось api.elevation.default (250 м), і звіт подавав
+        // його як виміряну висоту — з найкращою оцінкою рельєфу в КП.
+        logger.error("Всі {} спроби отримати висоту невдалі — висоту не виміряно", MAX_RETRIES);
+        return Elevation.UNKNOWN;
     }
 }

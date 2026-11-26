@@ -95,7 +95,8 @@ public class LandParcel3dVisualizer {
         }
 
         // ── Бічні грані (екструзія = висота ∈ [14,28]) ───────────────────
-        double depth = Math.min(28, Math.max(14, elevation / 20.0));
+        // Невідома висота — мінімальна екструзія: NaN тут зламав би всю геометрію.
+        double depth = Elevation.isKnown(elevation) ? Math.min(28, Math.max(14, elevation / 20.0)) : 14;
         for (int i = 0; i < n; i++) {
             int next = (i + 1) % n;
             double avgX = (xP[i] + xP[next]) / 2.0;
@@ -223,7 +224,7 @@ public class LandParcel3dVisualizer {
                 String.format("ШИРИНА  %.0f м", dims.widthM),
                 String.format("ДОВЖИНА  %.0f м", dims.heightM),
                 String.format("ПЕРИМЕТР  %.0f м", dims.perimeterM),
-                String.format("ВИСОТА  %.1f м", elevation)
+                "ВИСОТА  " + Elevation.format(elevation, "%.1f м")
         };
         for (int i = 0; i < 4; i++) {
             gc.setFill(Color.web("#95a5a6"));

@@ -197,7 +197,7 @@ public class PdfReportService {
         Font valAccent = new Font(bf, 13, Font.BOLD, accent);
 
         addStatBox(t, "ПЛОЩА", area, labelFont, valFont);
-        addStatBox(t, "ВИСОТА Н.Р.М.", String.format(Locale.US, "%.1f м", elevation), labelFont, valFont);
+        addStatBox(t, "ВИСОТА Н.Р.М.", Elevation.format(elevation, "%.1f м"), labelFont, valFont);
         addStatBox(t, "ВАРТІСТЬ", priceUah, labelFont, valSmall);
         addStatBox(t, "USD ЕКВІВАЛЕНТ", priceUsd, labelFont, valAccent);
         return t;
@@ -807,7 +807,7 @@ public class PdfReportService {
         }
         for (SuitabilityCalculator.Factor f : factors) {
             if (!f.hasData()) {
-                doc.add(bullet(f.name() + " — дані відсутні, чинник виключено з розрахунку", small));
+                doc.add(bullet(f.name() + " — дані відсутні, враховано нейтрально (0,5)", small));
                 anyWeak = true;
             }
         }

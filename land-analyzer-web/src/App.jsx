@@ -87,7 +87,7 @@ export default function App() {
       {show3d && (
         <ThreeDView
           boundaries={searchData?.boundaries}
-          elevation={searchData?.elevation ?? 0}
+          elevation={searchData?.elevation ?? null}
           onClose={() => setShow3d(false)}
         />
       )}

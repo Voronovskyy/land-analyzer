@@ -8,7 +8,8 @@ public class SearchResponse {
     private double lon;
     private double areaSqM;
     private String areaHa;
-    private double elevation;
+    /** null — висоту не виміряно (сервіс висот не відповів). */
+    private Double elevation;
     private double suitability;
     private String priceUah;
     private String priceUsd;
@@ -36,8 +37,8 @@ public class SearchResponse {
     public String getAreaHa() { return areaHa; }
     public void setAreaHa(String areaHa) { this.areaHa = areaHa; }
 
-    public double getElevation() { return elevation; }
-    public void setElevation(double elevation) { this.elevation = elevation; }
+    public Double getElevation() { return elevation; }
+    public void setElevation(Double elevation) { this.elevation = elevation; }
 
     public double getSuitability() { return suitability; }
     public void setSuitability(double suitability) { this.suitability = suitability; }

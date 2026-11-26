@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import ua.edu.university.model.Coordinate;
+import ua.edu.university.util.Elevation;
 
 import javax.imageio.ImageIO;
 import java.awt.*;
@@ -296,7 +297,7 @@ public class StaticMapService {
 
         String coords = String.format(Locale.US, "%.5f°, %.5f°", info.lat(), info.lon());
         String area = info.area() != null ? info.area() : "";
-        String elev = String.format(Locale.US, "Висота: %.0f м", info.elevation());
+        String elev = "Висота: " + Elevation.format(info.elevation(), "%.0f м");
         String price = (info.priceUsd() != null && !info.priceUsd().isBlank())
                 ? info.priceUsd() : "";
 

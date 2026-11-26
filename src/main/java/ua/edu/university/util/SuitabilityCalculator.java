@@ -14,6 +14,9 @@ import java.util.Locale;
  * 4. Водні ресурси поруч         10%
  * 5. Екологічні ризики            20%
  * 6. Кліматичні умови             20%
+ * <p>
+ * КП = Σ w_i·s_i + (1 − Σ w_i)·0.5, де обидві суми беруться лише по чинниках,
+ * для яких є дані; результат обмежено діапазоном [0.05; 1.00].
  */
 public class SuitabilityCalculator {
 
@@ -48,7 +51,7 @@ public class SuitabilityCalculator {
     /** Повний перелік чинників з оцінками та підставами, у порядку FACTOR_NAMES. */
     public static Factor[] evaluate(double elevation, JsonObject infra, JsonObject climate) {
         return new Factor[]{
-                elevationFactor(elevation),
+                Elevation.isKnown(elevation) ? elevationFactor(elevation) : noData(0),
                 infra != null ? roadFactor(infra) : noData(1),
                 infra != null ? powerFactor(infra) : noData(2),
                 infra != null ? waterFactor(infra) : noData(3),
@@ -61,14 +64,14 @@ public class SuitabilityCalculator {
         return new Factor(FACTOR_NAMES[i], FACTOR_WEIGHTS[i], -1, "Дані недоступні");
     }
 
-    /**
-     * Повний розрахунок КП на основі всіх доступних даних.
-     * Якщо infra або climate = null — відповідні чинники виключаються,
-     * а ваги нормалізуються.
-     */
     /** Припущення для чинника, дані по якому відсутні: ні добре, ні погано. */
     private static final double NEUTRAL_SCORE = 0.5;
 
+    /**
+     * Повний розрахунок КП на основі всіх доступних даних.
+     * Чинник без даних (висоту не виміряно, infra або climate = null) не
+     * виключається, а входить у суму з оцінкою {@link #NEUTRAL_SCORE}.
+     */
     public static double calculate(double elevation, JsonObject infra, JsonObject climate) {
         double[] scores = computeScores(elevation, infra, climate);
         double sumWS = 0;
@@ -104,9 +107,10 @@ public class SuitabilityCalculator {
 
     /**
      * Швидка оцінка лише за висотою (використовується на карті одразу після пошуку).
+     * -1, якщо висоту не виміряно.
      */
     public static double calculateFromElevation(double elevation) {
-        return round2(elevationScore(elevation));
+        return Elevation.isKnown(elevation) ? round2(elevationScore(elevation)) : -1;
     }
 
     /**
@@ -121,7 +125,9 @@ public class SuitabilityCalculator {
 
     private static double[] computeScores(double elevation, JsonObject infra, JsonObject climate) {
         double[] s = new double[6];
-        s[0] = elevationScore(elevation);
+        // NaN не проходить жодного порівняння в elevationScore і падав би в
+        // останню гілку — «< 50 м, висока ймовірність підтоплення».
+        s[0] = Elevation.isKnown(elevation) ? elevationScore(elevation) : -1;
         s[1] = infra != null ? roadScore(infra) : -1;
         s[2] = infra != null ? powerScore(infra) : -1;
         s[3] = infra != null ? waterScore(infra) : -1;

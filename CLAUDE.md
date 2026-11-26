@@ -42,7 +42,7 @@ There are no automated tests in this project — testing is manual via the runni
 
 **API Layer** (`ua.edu.university.api`)
 - All services extend `BaseApiService` which wraps `HttpClient`
-- Key services: `WeatherApiService` (Open-Meteo), `GeoApiService` (Nominatim geocoding), `CadastreApiService` (local mock + `cadastre_data.json`), `ElevationApiService` (5-retry with 3 s delay), `OverpassApiService`, `InsolationApiService`, `DomRiaApiService` (market price), `CountryContextService`, `ExchangeRateService`
+- Key services: `WeatherApiService` (Open-Meteo), `GeoApiService` (Nominatim geocoding), `CadastreApiService` (local mock + `cadastre_data.json`), `ElevationApiService` (2 attempts, 1 s apart; returns `Elevation.UNKNOWN` on failure), `OverpassApiService`, `InsolationApiService`, `DomRiaApiService` (market price), `CountryContextService`, `ExchangeRateService`
 
 **Utility Layer** (`ua.edu.university.util`)
 - `ConfigManager` — singleton reading `application.properties`; all API URLs, styling constants, and output paths come from here
@@ -82,3 +82,4 @@ The Claude API key is supplied via the `ANTHROPIC_API_KEY` environment variable 
 - **JavaFX threading** — all UI updates must run on the FX Application Thread; background work uses `CompletableFuture` with `.thenAccept(v -> Platform.runLater(...))`
 - **Map screenshot synchronization** — `ReportCoordinator` uses a `CountDownLatch` to wait for each WebView layer to fully render before capturing; modifying this sequence requires preserving the latch logic
 - **CadastreApiService** — Ukrainian cadastral data is served from the local `cadastre_data.json` mock; real integration is not yet implemented
+- **Unmeasured elevation is `Elevation.UNKNOWN` (NaN), never a substitute value** — check `Elevation.isKnown()` before classifying it and format it with `Elevation.format()` (prints «н/д»); at the JSON boundary (`SearchResponse`, `ReportRequest`) it is `null`

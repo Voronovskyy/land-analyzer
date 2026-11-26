@@ -3,7 +3,8 @@ export default function PricePanel({ data }) {
 
   const rows = [
     { label: 'Площа', value: data.areaHa },
-    { label: 'Висота', value: `${data.elevation?.toFixed(1)} м` },
+    // null — сервіс висот не відповів; число тут було б вигаданим.
+    { label: 'Висота', value: data.elevation != null ? `${data.elevation.toFixed(1)} м` : 'немає даних' },
     { label: 'Ціна (UAH)', value: data.priceUah },
     { label: 'Ціна (USD)', value: data.priceUsd },
     { label: 'Курс USD', value: `₴${data.rate?.toFixed(2)}` },

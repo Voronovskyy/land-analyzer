@@ -94,7 +94,7 @@ public class WebReportService {
         resp.setLon(coordinate.getLongitude());
         resp.setAreaSqM(areaSqM);
         resp.setAreaHa(String.format(Locale.US, "%.4f га", areaSqM / 10000));
-        resp.setElevation(elevation);
+        resp.setElevation(Elevation.isKnown(elevation) ? elevation : null);
         resp.setSuitability(coordinate.getSuitabilityScore());
         resp.setPriceUah(String.format(Locale.US, "%,.2f ₴", uahPrice));
         resp.setPriceUsd(String.format(Locale.US, "$%,.0f", usdPrice));
@@ -211,6 +211,7 @@ public class WebReportService {
             double lat = req.getLat();
             double lon = req.getLon();
             List<Coordinate> boundaries = toCoordinates(req.getBoundaries());
+            double elevation = req.getElevation() != null ? req.getElevation() : Elevation.UNKNOWN;
 
             Budget budget = new Budget();
 
@@ -248,7 +249,7 @@ public class WebReportService {
                         tempDir + "weather.png");
             }
 
-            double suitability = SuitabilityCalculator.calculate(req.getElevation(), infraDetails, climateData);
+            double suitability = SuitabilityCalculator.calculate(elevation, infraDetails, climateData);
 
             // Phase 2: map images + AI analyses
             Set<String> layers = new HashSet<>(req.getLayers() != null ? req.getLayers() : List.of());
@@ -259,7 +260,7 @@ public class WebReportService {
             // місцевість — у звітах з'являлись твердження, що прямо
             // суперечили таблицям на тій самій сторінці.
             String facts = PlotFactsBuilder.build(
-                    req.getAreaHa(), req.getElevation(), cornerElevations, boundaries,
+                    req.getAreaHa(), elevation, cornerElevations, boundaries,
                     geoAddress, infraDetails, climateData, poiData, dayLength);
 
             // Kick off all AI calls concurrently right away — they're
@@ -280,7 +281,7 @@ public class WebReportService {
 
             StaticMapService.PlotInfo plotInfo = new StaticMapService.PlotInfo(
                     req.getTitle(), req.getAreaHa(), req.getPriceUah(), req.getPriceUsd(),
-                    req.getElevation(), lat, lon);
+                    elevation, lat, lon);
 
             // Карти теж під бюджетом: пошук зуму з даними (resolveDataZoom)
             // зондує тайл-сервер послідовно і на кожен шар може витратити
@@ -341,7 +342,7 @@ public class WebReportService {
             aiAnalyses.put("RETROSPECTIVE", awaitAi(satF, budget, "RETROSPECTIVE"));
             aiAnalyses.put("SLOPE", awaitAi(slopeF, budget, "SLOPE"));
 
-            File img3d = LandParcel3dImageRenderer.generate(boundaries, req.getElevation(), 1100, 660, tempDir + "model3d.png");
+            File img3d = LandParcel3dImageRenderer.generate(boundaries, elevation, 1100, 660, tempDir + "model3d.png");
 
             for (String key : new String[]{"INFRASTRUCTURE", "TERRAIN", "DEM", "NDVI", "RETROSPECTIVE", "SLOPE"}) {
                 aiAnalyses.putIfAbsent(key, "Дані наразі недоступні.");
@@ -354,7 +355,7 @@ public class WebReportService {
                     pdfPath,
                     req.getTitle(), req.getAreaHa(),
                     req.getPriceUah(), req.getPriceUsd(),
-                    req.getElevation(), suitability,
+                    elevation, suitability,
                     boundaries,
                     imgScheme, imgTerrain, imgDem,
                     imgNdvi, imgSatellite, img3d,

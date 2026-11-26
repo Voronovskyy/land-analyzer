@@ -90,7 +90,7 @@ public class Land3DView {
                 gap(20),
                 sectionTitle("РЕЛЬЄФ"),
                 gap(10),
-                dataRow("Висота н.р.м.", String.format("%.1f м", elevation)),
+                dataRow("Висота н.р.м.", Elevation.format(elevation, "%.1f м")),
                 gap(30),
                 hint()
         );

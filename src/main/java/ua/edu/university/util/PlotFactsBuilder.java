@@ -61,7 +61,10 @@ public class PlotFactsBuilder {
     }
 
     private static String formatRelief(double elevation, double[] ce, List<Coordinate> boundaries) {
-        StringBuilder sb = new StringBuilder(String.format(Locale.US, "%.1f м н.р.м.", elevation));
+        List<String> parts = new ArrayList<>();
+        if (Elevation.isKnown(elevation)) {
+            parts.add(String.format(Locale.US, "%.1f м н.р.м.", elevation));
+        }
         if (ce != null && ce.length >= 4) {
             double min = ce[0], max = ce[0];
             for (double v : ce) {
@@ -69,11 +72,15 @@ public class PlotFactsBuilder {
                 max = Math.max(max, v);
             }
             double delta = max - min;
-            sb.append(String.format(Locale.US, ", перепад висот по кутах %.1f м", delta));
+            String relief = String.format(Locale.US, "перепад висот по кутах %.1f м", delta);
             double slope = estimateSlopeDegrees(delta, boundaries);
-            if (slope >= 0) sb.append(String.format(Locale.US, " (ухил ~%.1f°)", slope));
+            if (slope >= 0) relief += String.format(Locale.US, " (ухил ~%.1f°)", slope);
+            parts.add(relief);
         }
-        return sb.toString();
+        // Явно кажемо, що висоти немає: без цього рядка модель домислює її сама.
+        return parts.isEmpty()
+                ? "висоту не виміряно (сервіс висот не відповів)"
+                : String.join(", ", parts);
     }
 
     private static String formatRoad(JsonObject infra) {

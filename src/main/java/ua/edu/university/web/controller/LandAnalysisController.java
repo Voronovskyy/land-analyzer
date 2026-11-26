@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ua.edu.university.model.Coordinate;
+import ua.edu.university.util.Elevation;
 import ua.edu.university.util.MapHtmlBuilder;
 import ua.edu.university.web.dto.ReportRequest;
 import ua.edu.university.web.dto.SearchRequest;
@@ -72,7 +73,8 @@ public class LandAnalysisController {
                     data.getLat(), data.getLon(), 16,
                     data.getGeoJson(), boundaries,
                     uah, usd, data.getRate(),
-                    data.getElevation(), data.getSuitability());
+                    data.getElevation() != null ? data.getElevation() : Elevation.UNKNOWN,
+                    data.getSuitability());
 
             return ResponseEntity.ok(html);
         } catch (Exception e) {

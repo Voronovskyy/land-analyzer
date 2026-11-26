@@ -90,7 +90,7 @@ public final class MapExtrasBuilder {
                 slopeAngleDeg < 8 ? "Похилий" : "Крутий";
 
         String[][] rows = {
-                {"Висота центру ділянки", String.format(Locale.US, "%.1f м н.р.м.", centerElev)},
+                {"Висота центру ділянки", Elevation.format(centerElev, "%.1f м н.р.м.")},
                 {"Мін. висота (кути)", String.format(Locale.US, "%.1f м н.р.м.", minE)},
                 {"Макс. висота (кути)", String.format(Locale.US, "%.1f м н.р.м.", maxE)},
                 {"Перепад висот", String.format(Locale.US, "%.1f м", deltaH)},
@@ -110,6 +110,22 @@ public final class MapExtrasBuilder {
         Font hf = new Font(bf, 10f, Font.BOLD, Color.WHITE);
         Font nf = new Font(bf, 10f, Font.NORMAL);
         Font bf2 = new Font(bf, 10f, Font.BOLD);
+
+        PdfPTable t = new PdfPTable(2);
+        t.setWidthPercentage(100);
+        t.setWidths(new int[]{55, 45});
+        t.setSpacingBefore(22f);
+        t.setSpacingAfter(2f);
+        addCompact(t, "Гідрологічний параметр", hf, main, false);
+        addCompact(t, "Оцінка", hf, main, true);
+
+        // NaN не проходить жодного порівняння нижче і падав би в останню
+        // гілку — «мінімальний ризик» для ділянки з невідомою висотою.
+        if (!Elevation.isKnown(elevation)) {
+            addCompact(t, "Дані висот недоступні", nf, Color.WHITE, false);
+            addCompact(t, "н/д", bf2, Color.WHITE, true);
+            return t;
+        }
 
         String risk, action, terrain;
         Color riskColor;
@@ -139,14 +155,6 @@ public final class MapExtrasBuilder {
             terrain = "Гірський рельєф";
             riskColor = accent;
         }
-
-        PdfPTable t = new PdfPTable(2);
-        t.setWidthPercentage(100);
-        t.setWidths(new int[]{55, 45});
-        t.setSpacingBefore(22f);
-        t.setSpacingAfter(2f);
-        addCompact(t, "Гідрологічний параметр", hf, main, false);
-        addCompact(t, "Оцінка", hf, main, true);
 
         addCompact(t, "Абсолютна висота", nf, Color.WHITE, false);
         addCompact(t, String.format(Locale.US, "%.0f м н.р.м.", elevation), bf2, Color.WHITE, true);
