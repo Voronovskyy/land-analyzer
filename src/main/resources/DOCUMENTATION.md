@@ -75,7 +75,7 @@ land-analyzer-web/               — React 19 + Vite
     ├── App.jsx                  — верхня панель; стан пошуку, ваг чинників і готових звітів
     ├── api.js                   — axios-клієнт (timeout звіту 180 с)
     ├── format.js                — українське форматування чисел, розбір цін бекенду
-    ├── dem.js                   — рельєф (AWS Terrain Tiles), знімок Esri, ухил за площиною МНК
+    ├── dem.js                   — рельєф (AWS Terrain Tiles), знімок Esri до z19 (наявність — tilemap), ухил МНК
     ├── weights.js               — чинники КП, стандартні ваги, збереження в localStorage
     ├── layers.js                — шари звіту: підписи, тайл і зум мініатюри, шар основної карти
     └── components/

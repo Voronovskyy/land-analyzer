@@ -81,27 +81,58 @@ export function sampleDem(dem, lat, lon) {
   return top * (1 - ty) + bottom * ty;
 }
 
+const TILEMAP_URL = (z, top, left, w, h) =>
+  `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tilemap/${z}/${top}/${left}/${w}/${h}`;
+const MAX_SAT_ZOOM = 19;
+const SAFE_SAT_ZOOM = 17;
+// До 8×8 тайлів (текстура до 2048 px): більше — довге завантаження без видимої різниці.
+const MAX_SAT_TILES = 64;
+
+/**
+ * Чи є в ESRI справжній знімок для всіх тайлів блоку. Поза покриттям сервер
+ * віддає сіру заглушку «Map data not yet available» з кодом 200, тому
+ * питаємо карту наявності (tilemap): 1 — знімок є, 0 — немає.
+ * null — відповіді немає, і наявність невідома.
+ */
+async function hasImagery(z, left, top, width, height) {
+  try {
+    const response = await fetch(TILEMAP_URL(z, top, left, width, height));
+    const map = await response.json();
+    return map.valid !== false && Array.isArray(map.data)
+      && map.data.length === width * height && map.data.every(v => v === 1);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Супутниковий знімок прямокутника одним canvas і функція текстурних
- * координат для точки. Зум — найбільший, за якого вистачає 16 тайлів, але
- * не вище 17: на 18-му ESRI в частині регіонів віддає заглушку замість знімка.
+ * координат для точки. Зум — найбільший (до 19, ~0,2 м/піксель), на якому
+ * ESRI має знімок для всіх тайлів і їх не більше 64. Раніше зум обмежувався
+ * 17-м: ділянка разом із запасом займала ~200 пікселів текстури, а на екрані
+ * ~700, і знімок виходив розмитим.
  */
 export async function loadSatellite(bbox) {
-  let z = 17;
-  while (z > 12) {
-    const nx = Math.floor(lonToPx(bbox.east, z) / TILE) - Math.floor(lonToPx(bbox.west, z) / TILE) + 1;
-    const ny = Math.floor(latToPx(bbox.south, z) / TILE) - Math.floor(latToPx(bbox.north, z) / TILE) + 1;
-    if (nx * ny <= 16) break;
-    z--;
+  for (let z = MAX_SAT_ZOOM; z >= 12; z--) {
+    const left = Math.floor(lonToPx(bbox.west, z) / TILE);
+    const top = Math.floor(latToPx(bbox.north, z) / TILE);
+    const width = Math.floor(lonToPx(bbox.east, z) / TILE) - left + 1;
+    const height = Math.floor(latToPx(bbox.south, z) / TILE) - top + 1;
+    if (width * height > MAX_SAT_TILES) continue;
+    const available = await hasImagery(z, left, top, width, height);
+    // Немає знімка — нижчий зум; невідомо — не ризикуємо вище за перевірений 17-й.
+    if (available === false || (available === null && z > SAFE_SAT_ZOOM)) continue;
+    const { canvas, originX, originY } = await stitch(bbox, z, SAT_URL);
+    return {
+      canvas,
+      zoom: z,
+      uv: (lat, lon) => [
+        (lonToPx(lon, z) - originX) / canvas.width,
+        1 - (latToPx(lat, z) - originY) / canvas.height,
+      ],
+    };
   }
-  const { canvas, originX, originY } = await stitch(bbox, z, SAT_URL);
-  return {
-    canvas,
-    uv: (lat, lon) => [
-      (lonToPx(lon, z) - originX) / canvas.width,
-      1 - (latToPx(lat, z) - originY) / canvas.height,
-    ],
-  };
+  throw new Error('для цієї ділянки немає супутникового знімка');
 }
 
 const ASPECTS = ['північ', 'північний схід', 'схід', 'південний схід',

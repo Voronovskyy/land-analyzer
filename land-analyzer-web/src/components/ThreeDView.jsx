@@ -227,9 +227,8 @@ function createView(host, points, { onHeading }) {
       outline, line, lineGeometry, pegs, labels, depth: Math.max(2, size * 0.05),
     };
 
-    // Перебільшення за замовчуванням: щоб перепад у вікні займав ~25 % розміру ділянки.
-    const suggested = flat ? 1 : Math.max(1, Math.min(10, Math.round((0.25 * size) / range)));
-    return { stats: flat ? null : reliefStats(samples), exaggeration: suggested, hasTexture: !!texture };
+    // Справжній масштаб за замовчуванням: перебільшення користувач вмикає сам.
+    return { stats: flat ? null : reliefStats(samples), exaggeration: 1, hasTexture: !!texture };
   }
 
   function setExaggeration(e) {
@@ -436,6 +435,7 @@ export default function ThreeDView({ boundaries, lat, lon, elevation, areaM2, pe
               <span>Перебільшення висот <b>×{exaggeration}</b></span>
               <input type="range" min={1} max={MAX_EXAGGERATION} step={1} value={exaggeration}
                      onChange={e => setExaggeration(Number(e.target.value))} />
+              <span className="threed-slider-hint">×1 — справжній масштаб. Числа в панелі від цього не змінюються.</span>
             </label>
             <div className="threed-actions">
               <button type="button" onClick={() => viewRef.current?.resetView()}>Скинути вид</button>
