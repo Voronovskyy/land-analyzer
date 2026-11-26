@@ -94,6 +94,7 @@ public class WebReportService {
         resp.setLat(coordinate.getLatitude());
         resp.setLon(coordinate.getLongitude());
         resp.setAreaSqM(areaSqM);
+        resp.setPerimeterM(GeoAnalysisUtil.calculatePerimeter(boundaries));
         resp.setAreaHa(String.format(Locale.US, "%.4f га", areaSqM / 10000));
         resp.setElevation(Elevation.isKnown(elevation) ? elevation : null);
         resp.setSuitability(coordinate.getSuitabilityScore());

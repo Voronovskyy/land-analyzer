@@ -12,11 +12,15 @@ import java.util.Locale;
  */
 public class MapHtmlBuilder {
 
+    /** Групування тисяч пробілом, як у картці результату фронтенду. */
+    private static final Locale UK = Locale.forLanguageTag("uk");
+
+
     /**
      * Головний метод побудови повної HTML-сторінки карти.
      */
     public static String build(double lat, double lon, int zoom, String geoJson,
-                               List<Coordinate> boundaries,
+                               List<Coordinate> boundaries, double areaM2, double perimeterM,
                                double priceUah, double priceUsd, double rate,
                                double elevation, double suitability) {
 
@@ -27,9 +31,9 @@ public class MapHtmlBuilder {
 
         // Пріоритет відображення: спочатку офіційний GeoJSON, потім ручні межі
         if (geoJson != null && !geoJson.isEmpty()) {
-            appendGeoJsonAnalysis(html, geoJson, priceUah, priceUsd, rate, elevation, suitability);
+            appendGeoJsonAnalysis(html, geoJson, areaM2, perimeterM, priceUah, priceUsd, rate, elevation, suitability);
         } else if (boundaries != null && !boundaries.isEmpty()) {
-            appendManualBoundariesAnalysis(html, boundaries, priceUah, priceUsd, rate, elevation, suitability);
+            appendManualBoundariesAnalysis(html, boundaries, areaM2, perimeterM, priceUah, priceUsd, rate, elevation, suitability);
         }
 
         appendHelperFunctions(html);
@@ -46,7 +50,6 @@ public class MapHtmlBuilder {
                 .append("    <meta charset=\"UTF-8\">\n")
                 .append("    <link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\" />\n")
                 .append("    <script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script>\n")
-                .append("    <script src=\"https://unpkg.com/@turf/turf@6/turf.min.js\"></script>\n")
                 .append("    <style>\n")
                 .append("        body { padding: 0; margin: 0; overflow: hidden; }\n")
                 .append("        #map { height: 100vh; width: 100vw; transition: all 0.5s ease; }\n")
@@ -97,6 +100,7 @@ public class MapHtmlBuilder {
      * Відображає ділянку на основі списку координат (ручне введення).
      */
     private static void appendManualBoundariesAnalysis(StringBuilder html, List<Coordinate> boundaries,
+                                                       double areaM2, double perimeterM,
                                                        double priceUah, double priceUsd, double rate,
                                                        double elevation, double suitability) {
         StringBuilder pts = new StringBuilder("[");
@@ -108,9 +112,11 @@ public class MapHtmlBuilder {
         html.append("        var manualPoints = ").append(pts).append(";\n")
                 .append("        var polygon = L.polygon(manualPoints,{color:'#e74c3c',fillColor:'#e74c3c',weight:2.5,fillOpacity:0.15}).addTo(map);\n")
                 .append("        window.plotLayer = polygon;\n")
-                .append("        var areaM2 = turf.area(polygon.toGeoJSON());\n")
-                .append("        var pts2 = polygon.getLatLngs()[0]; var perimM=0;\n")
-                .append("        for(var i=0;i<pts2.length;i++){perimM+=map.distance(pts2[i],pts2[(i+1)%pts2.length]);}\n")
+                // Площа й периметр з бекенду (GeoAnalysisUtil), а не з браузера:
+                // turf.area і map.distance рахували на кулях різного радіуса й
+                // розходились із карткою результату та 3D (1,0083 проти 1,0061 га).
+                .append(String.format(Locale.US, "        var areaM2 = %.2f;\n", areaM2))
+                .append(String.format(Locale.US, "        var perimM = %.2f;\n", perimeterM))
                 .append("        var ctr = polygon.getBounds().getCenter();\n")
                 .append("        var ctrStr = ctr.lat.toFixed(5)+', '+ctr.lng.toFixed(5);\n")
                 .append("        var popupContent = `")
@@ -124,8 +130,8 @@ public class MapHtmlBuilder {
                 .append("<div style='display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #f0f0f0;'>")
                 .append("<div style='padding:11px 14px;border-right:1px solid #f0f0f0;'>")
                 .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128210; ПЛОЩА</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${(areaM2/10000).toFixed(4)} га</div>")
-                .append("<div style='color:#bdc3c7;font-size:9px;margin-top:1px;'>${areaM2.toFixed(0)} м²</div>")
+                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${(areaM2/10000).toLocaleString('uk-UA',{minimumFractionDigits:4,maximumFractionDigits:4})} га</div>")
+                .append("<div style='color:#bdc3c7;font-size:9px;margin-top:1px;'>${Math.round(areaM2).toLocaleString('uk-UA')} м²</div>")
                 .append("</div>")
                 .append("<div style='padding:11px 14px;'>")
                 .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#9968; ВИСОТА</div>")
@@ -137,13 +143,13 @@ public class MapHtmlBuilder {
                 // Perimeter
                 .append("<div style='padding:10px 14px;border-bottom:1px solid #f0f0f0;'>")
                 .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128207; ПЕРИМЕТР</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${perimM.toFixed(0)} м</div>")
+                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${Math.round(perimM).toLocaleString('uk-UA')} м</div>")
                 .append("</div>")
                 // Price
                 .append("<div style='padding:11px 14px;border-bottom:1px solid #f0f0f0;background:#f9fffe;'>")
                 .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128176; ОЦІНОЧНА ВАРТІСТЬ</div>")
-                .append(String.format(Locale.US, "<div style='color:#27ae60;font-size:18px;font-weight:700;margin-top:4px;'>%,.0f ₴</div>", priceUah))
-                .append(String.format(Locale.US, "<div style='color:#95a5a6;font-size:11px;margin-top:2px;'>&#8776; $%,.0f USD</div>", priceUsd))
+                .append(String.format(UK, "<div style='color:#27ae60;font-size:18px;font-weight:700;margin-top:4px;'>%,.0f ₴</div>", priceUah))
+                .append(String.format(UK, "<div style='color:#95a5a6;font-size:11px;margin-top:2px;'>&#8776; $%,.0f USD</div>", priceUsd))
                 .append("</div>")
                 // Suitability
                 .append("<div style='padding:11px 14px;'>")
@@ -158,14 +164,16 @@ public class MapHtmlBuilder {
     /**
      * Відображає ділянку на основі GeoJSON даних (з Кадастру).
      */
-    private static void appendGeoJsonAnalysis(StringBuilder html, String geoJson, double priceUah,
+    private static void appendGeoJsonAnalysis(StringBuilder html, String geoJson, double areaM2, double perimeterM, double priceUah,
                                               double priceUsd, double rate, double elevation, double suitability) {
         html.append("        var geojsonData = ").append(geoJson).append(";\n")
                 .append("        var plotLayer = L.geoJson(geojsonData,{style:{color:'#e74c3c',fillColor:'#e74c3c',weight:2.5,fillOpacity:0.15}}).addTo(map);\n")
                 .append("        window.plotLayer = plotLayer;\n")
-                .append("        var areaM2 = turf.area(geojsonData);\n")
-                .append("        var lls = plotLayer.getLayers()[0].getLatLngs()[0]; var perimM=0;\n")
-                .append("        for(var i=0;i<lls.length;i++){perimM+=map.distance(lls[i],lls[(i+1)%lls.length]);}\n")
+                // Площа й периметр з бекенду (GeoAnalysisUtil), а не з браузера:
+                // turf.area і map.distance рахували на кулях різного радіуса й
+                // розходились із карткою результату та 3D (1,0083 проти 1,0061 га).
+                .append(String.format(Locale.US, "        var areaM2 = %.2f;\n", areaM2))
+                .append(String.format(Locale.US, "        var perimM = %.2f;\n", perimeterM))
                 .append("        var ctr = plotLayer.getBounds().getCenter();\n")
                 .append("        var ctrStr = ctr.lat.toFixed(5)+', '+ctr.lng.toFixed(5);\n")
                 .append("        var popupContent = `")
@@ -179,8 +187,8 @@ public class MapHtmlBuilder {
                 .append("<div style='display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #f0f0f0;'>")
                 .append("<div style='padding:11px 14px;border-right:1px solid #f0f0f0;'>")
                 .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128210; ПЛОЩА</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${(areaM2/10000).toFixed(4)} га</div>")
-                .append("<div style='color:#bdc3c7;font-size:9px;margin-top:1px;'>${areaM2.toFixed(0)} м²</div>")
+                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${(areaM2/10000).toLocaleString('uk-UA',{minimumFractionDigits:4,maximumFractionDigits:4})} га</div>")
+                .append("<div style='color:#bdc3c7;font-size:9px;margin-top:1px;'>${Math.round(areaM2).toLocaleString('uk-UA')} м²</div>")
                 .append("</div>")
                 .append("<div style='padding:11px 14px;'>")
                 .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#9968; ВИСОТА</div>")
@@ -192,13 +200,13 @@ public class MapHtmlBuilder {
                 // Perimeter
                 .append("<div style='padding:10px 14px;border-bottom:1px solid #f0f0f0;'>")
                 .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128207; ПЕРИМЕТР</div>")
-                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${perimM.toFixed(0)} м</div>")
+                .append("<div style='color:#2c3e50;font-size:14px;font-weight:700;margin-top:3px;'>${Math.round(perimM).toLocaleString('uk-UA')} м</div>")
                 .append("</div>")
                 // Price
                 .append("<div style='padding:11px 14px;border-bottom:1px solid #f0f0f0;background:#f9fffe;'>")
                 .append("<div style='color:#95a5a6;font-size:8px;font-weight:700;letter-spacing:1px;'>&#128176; ОЦІНОЧНА ВАРТІСТЬ</div>")
-                .append(String.format(Locale.US, "<div style='color:#27ae60;font-size:18px;font-weight:700;margin-top:4px;'>%,.0f ₴</div>", priceUah))
-                .append(String.format(Locale.US, "<div style='color:#95a5a6;font-size:11px;margin-top:2px;'>&#8776; $%,.0f USD</div>", priceUsd))
+                .append(String.format(UK, "<div style='color:#27ae60;font-size:18px;font-weight:700;margin-top:4px;'>%,.0f ₴</div>", priceUah))
+                .append(String.format(UK, "<div style='color:#95a5a6;font-size:11px;margin-top:2px;'>&#8776; $%,.0f USD</div>", priceUsd))
                 .append("</div>")
                 // Suitability
                 .append("<div style='padding:11px 14px;'>")

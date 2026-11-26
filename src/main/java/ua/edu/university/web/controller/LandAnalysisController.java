@@ -72,7 +72,7 @@ public class LandAnalysisController {
 
             String html = MapHtmlBuilder.build(
                     data.getLat(), data.getLon(), 16,
-                    data.getGeoJson(), boundaries,
+                    data.getGeoJson(), boundaries, data.getAreaSqM(), data.getPerimeterM(),
                     uah, usd, data.getRate(),
                     data.getElevation() != null ? data.getElevation() : Elevation.UNKNOWN,
                     data.getSuitability());

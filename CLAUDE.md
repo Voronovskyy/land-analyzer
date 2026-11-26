@@ -46,7 +46,7 @@ There are no automated tests in this project — testing is manual via the runni
 
 **Utility Layer** (`ua.edu.university.util`)
 - `ConfigManager` — singleton reading `application.properties`; all API URLs, styling constants, and output paths come from here
-- `GeoAnalysisUtil` — Shoelace formula + JTS for area/geometry; use `Locale.US` for all coordinate formatting
+- `GeoAnalysisUtil` — area and perimeter on the WGS84 ellipsoid (equal-area projection + Shoelace; JTS only parses GeoJSON). It is the single source: the map popup, 3D views and PDF take the backend value (`SearchResponse.areaSqM`/`perimeterM`) instead of recomputing; `geo.js` mirrors the formula only for draw mode. Use `Locale.US` for all coordinate formatting
 - `LandAnalysisService` — UAH/USD price calculation; NGO rate read from `land.price.ngo_per_sqm` property
 - `SuitabilityCalculator` — weighted score from elevation, infrastructure, and climate data
 - `SuitabilityWeights` — user-set factor weights (importance 0–10 per factor, normalized server-side) and the named presets served by `GET /api/weight-presets`; `STANDARD` reproduces the original 15/20/15/10/20/20

@@ -341,7 +341,11 @@ public class MainController {
 
     private void loadMap(double lat, double lon, int zoom, String geoJson, List<Coordinate> boundaries,
                          double uah, double usd, double rate, double elevation, double suitability) {
-        String html = MapHtmlBuilder.build(lat, lon, zoom, geoJson, boundaries, uah, usd, rate, elevation, suitability);
+        // Площа й периметр ті самі, що в результатах пошуку (GeoAnalysisUtil), а не перераховані в браузері.
+        List<Coordinate> ring = boundaries != null && !boundaries.isEmpty() ? boundaries
+                : geoJson != null ? parseGeoJsonToCoordinates(geoJson) : List.of();
+        String html = MapHtmlBuilder.build(lat, lon, zoom, geoJson, boundaries, currentArea,
+                GeoAnalysisUtil.calculatePerimeter(ring), uah, usd, rate, elevation, suitability);
         mapWebView.getEngine().loadContent(html);
     }
 

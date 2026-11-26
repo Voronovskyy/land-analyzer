@@ -132,6 +132,8 @@ export default function App() {
         <ThreeDView
           boundaries={searchData?.boundaries}
           elevation={searchData?.elevation ?? null}
+          areaM2={searchData?.areaSqM}
+          perimeterM={searchData?.perimeterM}
           onClose={() => setShow3d(false)}
         />
       )}

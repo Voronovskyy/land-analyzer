@@ -37,7 +37,7 @@ ua.edu.university
 │   └── CountryContextService    — регіональний контекст
 ├── util/                        — спільне ядро аналізу та звітності
 │   ├── ConfigManager            — singleton; application.properties
-│   ├── GeoAnalysisUtil          — площа: формула Shoelace + JTS
+│   ├── GeoAnalysisUtil          — площа й периметр на еліпсоїді WGS84 — єдине джерело для всіх екранів
 │   ├── LandAnalysisService      — оціночна вартість UAH / USD
 │   ├── SuitabilityCalculator    — КП: 6 зважених чинників
 │   ├── SuitabilityWeights       — ваги чинників КП: профілі, перевірка, нормалізація
@@ -96,7 +96,7 @@ land-analyzer-web/               — React 19 + Vite
 
 | Метод | Endpoint | Тіло / відповідь |
 |-------|----------|------------------|
-| `POST` | `/api/search` | `{query}` → `SearchResponse` (координати, площа, ціна, висота, межі, GeoJSON) |
+| `POST` | `/api/search` | `{query}` → `SearchResponse` (координати, площа, периметр, ціна, висота, межі, GeoJSON) |
 | `POST` | `/api/map` | `SearchResponse` → HTML-сторінка Leaflet (`text/html`) |
 | `POST` | `/api/report` | `ReportRequest` → PDF (`application/pdf`, attachment) + заголовки `X-Suitability` (КП, 0–1), `X-Weights-Profile` (id профілю або `CUSTOM`), `X-Report-Pages` |
 | `GET` | `/api/weight-presets` | → профілі ваг `[{id, name, importance}]` для панелі «Ваги чинників» |

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatNumber } from '../format';
 
-export default function ThreeDView({ boundaries, elevation, onClose }) {
+export default function ThreeDView({ boundaries, elevation, areaM2, perimeterM, onClose }) {
   const canvasRef = useRef(null);
   const [rotAngle, setRotAngle] = useState(0);
   const dragRef = useRef(null);
 
   useEffect(() => {
     if (!canvasRef.current) return;
-    draw(canvasRef.current, boundaries, elevation, rotAngle);
-  }, [boundaries, elevation, rotAngle]);
+    draw(canvasRef.current, boundaries, elevation, areaM2, perimeterM, rotAngle);
+  }, [boundaries, elevation, areaM2, perimeterM, rotAngle]);
 
   const handleMouseDown = (e) => {
     dragRef.current = { startX: e.clientX, startAngle: rotAngle };
@@ -47,7 +48,7 @@ export default function ThreeDView({ boundaries, elevation, onClose }) {
 
 // ── Canvas drawing (mirrors LandParcel3dVisualizer.java) ──────────────────
 
-function draw(canvas, boundaries, elevation, rotAngle) {
+function draw(canvas, boundaries, elevation, areaM2, perimeterM, rotAngle) {
   const W = canvas.width, H = canvas.height;
   const ctx = canvas.getContext('2d');
 
@@ -162,7 +163,7 @@ function draw(canvas, boundaries, elevation, rotAngle) {
   drawCompass(ctx, W - 44, 44, rotAngle);
 
   // Info bar
-  drawInfoBar(ctx, W, H, lats, lons, elevation, centerLat);
+  drawInfoBar(ctx, W, H, lats, lons, elevation, areaM2, perimeterM, centerLat);
 }
 
 function drawCompass(ctx, cx, cy, rotAngle) {
@@ -180,7 +181,7 @@ function drawCompass(ctx, cx, cy, rotAngle) {
   ctx.fillText('N', cx + r * 0.9 * Math.sin(-rotAngle) - 4, cy - r * 0.9 * Math.cos(-rotAngle) + 4);
 }
 
-function drawInfoBar(ctx, W, H, lats, lons, elevation, centerLat) {
+function drawInfoBar(ctx, W, H, lats, lons, elevation, areaM2, perimeterM, centerLat) {
   const barH = 36, y0 = H - barH;
   ctx.fillStyle = 'rgba(13,27,42,0.85)';
   ctx.fillRect(0, y0, W, barH);
@@ -192,28 +193,19 @@ function drawInfoBar(ctx, W, H, lats, lons, elevation, centerLat) {
   const widthM = (Math.max(...lons) - Math.min(...lons)) * mPerLon;
   const heightM = (Math.max(...lats) - Math.min(...lats)) * mPerLat;
 
-  const n = lats.length;
-  let perim = 0, area = 0;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const dlat = (lats[j] - lats[i]) * mPerLat;
-    const dlon = (lons[j] - lons[i]) * mPerLon;
-    perim += Math.sqrt(dlat * dlat + dlon * dlon);
-    area += lons[i] * mPerLon * lats[j] * mPerLat - lons[j] * mPerLon * lats[i] * mPerLat;
-  }
-  area = Math.abs(area) / 2;
-
   ctx.font = '9px Arial'; ctx.fillStyle = '#95a5a6';
   const col = W / 4;
   [
-    `ШИРИНА  ${widthM.toFixed(0)} м`,
-    `ДОВЖИНА  ${heightM.toFixed(0)} м`,
-    `ПЕРИМЕТР  ${perim.toFixed(0)} м`,
-    `ВИСОТА  ${elevation != null ? `${elevation.toFixed(1)} м` : 'н/д'}`,
+    `ШИРИНА  ${formatNumber(widthM, 0)} м`,
+    `ДОВЖИНА  ${formatNumber(heightM, 0)} м`,
+    // Периметр і площа з бекенду — ті самі, що в картці та спливному вікні карти.
+    `ПЕРИМЕТР  ${formatNumber(perimeterM, 0)} м`,
+    `ВИСОТА  ${elevation != null ? `${formatNumber(elevation, 1)} м` : 'н/д'}`,
   ].forEach((t, i) => ctx.fillText(t, col * i + 8, y0 + 14));
 
   ctx.fillStyle = '#27ae60'; ctx.font = 'bold 9px Arial';
-  ctx.fillText(`ПЛОЩА  ${(area / 10000).toFixed(4)} га`, 8, y0 + 28);
+  // Площа з бекенду — та сама, що в картці результату і в спливному вікні карти.
+  ctx.fillText(`ПЛОЩА  ${formatNumber(areaM2 / 10000, 4)} га`, 8, y0 + 28);
   ctx.fillStyle = '#4a6278'; ctx.font = '8px Arial';
   ctx.fillText('WGS84 · Isometric Projection', W - 155, y0 + 28);
 }

@@ -1,26 +1,43 @@
 // Геометричні розрахунки для намальованої ділянки.
-// Дзеркалить логіку LandParcel3dVisualizer.computeDimensions на бекенді,
-// щоб площа в режимі малювання збігалася з тією, яку потім порахує сервер.
+// Площа — та сама формула, що в GeoAnalysisUtil на бекенді, щоб у режимі
+// малювання показувалось рівно те число, яке потім порахує сервер.
 
-const M_PER_LAT = 111319.9;
+// Еліпсоїд WGS84.
+const A = 6378137.0;
+const F = 1 / 298.257223563;
+const E2 = F * (2 - F);
+const E = Math.sqrt(E2);
+const RAD = Math.PI / 180;
 
-/** Площа полігону в м² (Shoelace у локальних метричних координатах). */
+/** y = a·q(φ)/2 — ордината рівновеликої циліндричної проєкції (Snyder 1987, 3-12, 10-15). */
+function authalicY(latDeg) {
+  const s = Math.sin(latDeg * RAD);
+  const q = (1 - E2) * (s / (1 - E2 * s * s) - Math.log((1 - E * s) / (1 + E * s)) / (2 * E));
+  return (A * q) / 2;
+}
+
+/** Різниця довгот у [-180; 180), щоб ділянка на антимеридіані не «розірвалась». */
+const lonOffset = (lon, lon0) => ((((lon - lon0 + 540) % 360) + 360) % 360) - 180;
+
+/**
+ * Площа полігону в м² на еліпсоїді WGS84: формула Гаусса в рівновеликій
+ * проєкції. Координати — відносно першої точки, щоб не губити точність.
+ */
 export function polygonAreaM2(points) {
   if (!points || points.length < 3) return 0;
 
-  const centerLat = points.reduce((s, p) => s + p.lat, 0) / points.length;
-  const mPerLon = M_PER_LAT * Math.cos((centerLat * Math.PI) / 180);
-
-  let area = 0;
+  const y0 = authalicY(points[0].lat);
+  const lon0 = points[0].lng;
+  let sum = 0;
   for (let i = 0; i < points.length; i++) {
     const j = (i + 1) % points.length;
-    const xi = points[i].lng * mPerLon;
-    const yi = points[i].lat * M_PER_LAT;
-    const xj = points[j].lng * mPerLon;
-    const yj = points[j].lat * M_PER_LAT;
-    area += xi * yj - xj * yi;
+    const xi = A * lonOffset(points[i].lng, lon0) * RAD;
+    const yi = authalicY(points[i].lat) - y0;
+    const xj = A * lonOffset(points[j].lng, lon0) * RAD;
+    const yj = authalicY(points[j].lat) - y0;
+    sum += xi * yj - xj * yi;
   }
-  return Math.abs(area) / 2;
+  return Math.abs(sum) / 2;
 }
 
 /**

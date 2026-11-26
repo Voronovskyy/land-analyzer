@@ -7,6 +7,8 @@ public class SearchResponse {
     private double lat;
     private double lon;
     private double areaSqM;
+    /** Периметр меж, м — рахує бекенд, щоб карта й 3D показували те саме число. */
+    private double perimeterM;
     private String areaHa;
     /** null — висоту не виміряно (сервіс висот не відповів). */
     private Double elevation;
@@ -33,6 +35,9 @@ public class SearchResponse {
 
     public double getAreaSqM() { return areaSqM; }
     public void setAreaSqM(double areaSqM) { this.areaSqM = areaSqM; }
+
+    public double getPerimeterM() { return perimeterM; }
+    public void setPerimeterM(double perimeterM) { this.perimeterM = perimeterM; }
 
     public String getAreaHa() { return areaHa; }
     public void setAreaHa(String areaHa) { this.areaHa = areaHa; }

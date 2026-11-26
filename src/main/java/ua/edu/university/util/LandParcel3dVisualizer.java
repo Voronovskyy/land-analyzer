@@ -257,23 +257,10 @@ public class LandParcel3dVisualizer {
         double widthM = (maxLon - minLon) * mPerLon;
         double heightM = (maxLat - minLat) * mPerLat;
 
-        double perimeter = 0;
-        int n = pts.size();
-        for (int i = 0; i < n; i++) {
-            perimeter += haversine(pts.get(i), pts.get((i + 1) % n));
-        }
+        double perimeter = GeoAnalysisUtil.calculatePerimeter(pts);
 
-        // Shoelace у метричних координатах
-        double area = 0;
-        for (int i = 0; i < n; i++) {
-            int j = (i + 1) % n;
-            double xi = pts.get(i).getLongitude() * mPerLon;
-            double yi = pts.get(i).getLatitude() * mPerLat;
-            double xj = pts.get(j).getLongitude() * mPerLon;
-            double yj = pts.get(j).getLatitude() * mPerLat;
-            area += xi * yj - xj * yi;
-        }
-        return new GeoDims(widthM, heightM, perimeter, Math.abs(area) / 2.0);
+        // Та сама площа, що в результатах пошуку й у звіті, а не власна оцінка.
+        return new GeoDims(widthM, heightM, perimeter, GeoAnalysisUtil.calculateAreaFromCoordinates(pts));
     }
 
     private static double haversine(Coordinate a, Coordinate b) {
