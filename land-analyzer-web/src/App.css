@@ -352,15 +352,22 @@ body {
   flex: 1;
   position: relative;
   display: flex;
+  container-type: inline-size;
 }
 
 /* ── Малювання ділянки ── */
+/* Лівий верхній кут зайнятий кнопками зуму Leaflet: в iframe вони стоять з
+   відступом 10 px і мають ширину 34 px. Кнопка малювання стоїть праворуч
+   від них, з тим самим проміжком 10 px і верхом на одному рівні з «+». */
 .map-draw-entry {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 10px;
+  left: 54px;
   z-index: 20;
-  padding: 8px 14px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
   background: var(--color-surface);
   color: var(--color-dark);
   border: none;
@@ -382,11 +389,23 @@ body {
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
-  width: min(420px, calc(100% - 24px));
+  width: min(360px, calc(100% - 24px));
   padding: 10px 12px;
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+}
+
+/* Угорі по центрі панелі (360 px) потрібна карта від 500 px, щоб не зачепити
+   кути з зумом (54 px) і перемикачем шарів (58 px). Вужча карта буває лише на
+   телефоні — там панель опускається донизу, над атрибуцією. Поріг нижчий за
+   найвужчу карту двоколонкової розкладки (~500 px із смугою прокрутки): там
+   карта вища за вікно, і панель унизу опинилась би за краєм екрана. */
+@container (max-width: 499px) {
+  .draw-toolbar {
+    top: auto;
+    bottom: 28px;
+  }
 }
 
 .draw-status {
