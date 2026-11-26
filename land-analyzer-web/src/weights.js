@@ -53,6 +53,8 @@ export const MAX_IMPORTANCE = 10;
 // Запасний профіль на випадок, якщо список із сервера не завантажився.
 // Значення ті самі, що SuitabilityWeights.STANDARD.
 export const STANDARD_WEIGHTS = { relief: 3, transport: 4, power: 3, water: 2, ecology: 4, climate: 4 };
+export const FALLBACK_PRESETS = [{ id: 'STANDARD', name: 'Стандартний', importance: STANDARD_WEIGHTS }];
+export const CUSTOM_PROFILE_NAME = 'Власні ваги';
 
 const STORAGE_KEY = 'landAnalyzer.weights';
 
@@ -68,6 +70,14 @@ export const sharePercent = (weights, key) => {
 export const sameWeights = (a, b) => FACTORS.every(f => a[f.key] === b[f.key]);
 
 export const pickFactors = (w) => Object.fromEntries(FACTORS.map(f => [f.key, w[f.key]]));
+
+/** Назва профілю, з яким збігаються ваги, або «Власні ваги». */
+export const profileName = (weights, presets) =>
+  presets.find(p => sameWeights(p.importance, weights))?.name ?? CUSTOM_PROFILE_NAME;
+
+/** Назва профілю за id із відповіді сервера (CUSTOM — власні ваги). */
+export const presetNameById = (id, presets) =>
+  id === 'CUSTOM' ? CUSTOM_PROFILE_NAME : presets.find(p => p.id === id)?.name ?? null;
 
 /** Останні ваги з браузера; стандартні, якщо збереженого немає або воно зіпсоване. */
 export function loadSavedWeights() {

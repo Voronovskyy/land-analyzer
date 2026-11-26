@@ -58,7 +58,7 @@ ua.edu.university
 │   └── WeatherChartGenerator    — графік погоди 30 днів (desktop, FX Canvas)
 └── web/                         — Spring Boot шар
     ├── WebApplication           — @SpringBootApplication (DataSource вимкнено)
-    ├── config/WebConfig         — CORS для /api/**
+    ├── config/WebConfig         — CORS для /api/** + відкриті фронтенду заголовки звіту
     ├── controller/
     │   └── LandAnalysisController — REST endpoints
     ├── dto/                     — SearchRequest, SearchResponse, ReportRequest
@@ -75,12 +75,14 @@ land-analyzer-web/               — React 19 + Vite
     ├── App.jsx                  — головний компонент, стан пошуку й ваг чинників
     ├── api.js                   — axios-клієнт (timeout звіту 180 с)
     ├── weights.js               — чинники КП, стандартні ваги, збереження в localStorage
+    ├── layers.js                — шари звіту: підписи, тайл і зум мініатюри, шар основної карти
     └── components/
         ├── SearchBar.jsx        — поле пошуку
         ├── MapView.jsx          — iframe з HTML від /api/map + hero порожнього стану
         ├── PricePanel.jsx       — площа, висота, ціна, курс
         ├── PurposePanel.jsx     — картка «Призначення ділянки»: профілі, смужка ваг, повзунки
-        ├── ReportPanel.jsx      — вибір шарів, AI-чекбокс, прогрес-бар
+        ├── ReportPanel.jsx      — плитки шарів, пароль AI, підсумок, прогрес, «Готові звіти»
+        ├── LayerCard.jsx        — плитка шару: мініатюра ділянки + «показати на карті»
         ├── InfoTooltip.jsx      — підказка «i» біля шарів і чинників
         └── ThreeDView.jsx       — 3D-модель на HTML canvas (порт LandParcel3dVisualizer)
 ```
@@ -95,7 +97,7 @@ land-analyzer-web/               — React 19 + Vite
 |-------|----------|------------------|
 | `POST` | `/api/search` | `{query}` → `SearchResponse` (координати, площа, ціна, висота, межі, GeoJSON) |
 | `POST` | `/api/map` | `SearchResponse` → HTML-сторінка Leaflet (`text/html`) |
-| `POST` | `/api/report` | `ReportRequest` → PDF (`application/pdf`, attachment) |
+| `POST` | `/api/report` | `ReportRequest` → PDF (`application/pdf`, attachment) + заголовки `X-Suitability` (КП, 0–1), `X-Weights-Profile` (id профілю або `CUSTOM`), `X-Report-Pages` |
 | `GET` | `/api/weight-presets` | → профілі ваг `[{id, name, importance}]` для панелі «Ваги чинників» |
 | `GET` | `/api/health` | `{"status":"UP"}` |
 

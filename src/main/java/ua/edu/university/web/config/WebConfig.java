@@ -12,6 +12,10 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addMapping("/api/**")
                 .allowedOrigins("*")
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-                .allowedHeaders("*");
+                .allowedHeaders("*")
+                // Фронтенд і бекенд на різних доменах: без цього браузер сховає
+                // від JS усі заголовки, крім базових, і «Готові звіти» не
+                // побачать ні КП, ні профіль, ні кількість сторінок.
+                .exposedHeaders("Content-Disposition", "X-Suitability", "X-Weights-Profile", "X-Report-Pages");
     }
 }

@@ -109,6 +109,14 @@ public final class SuitabilityWeights {
         return matchingPreset().map(Preset::name).orElse("власні, задані вручну");
     }
 
+    /**
+     * Id профілю, з яким збігаються ваги, або {@code CUSTOM}. Іде в заголовок
+     * відповіді зі звітом: назви кирилицею в HTTP-заголовок не кладемо.
+     */
+    public String profileId() {
+        return matchingPreset().map(Preset::id).orElse("CUSTOM");
+    }
+
     private Optional<Preset> matchingPreset() {
         for (Preset p : PRESETS) {
             if (sameAs(of(p.importance()))) return Optional.of(p);

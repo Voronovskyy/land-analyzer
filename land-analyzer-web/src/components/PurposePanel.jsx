@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
-import { getWeightPresets } from '../api';
+import { useState } from 'react';
 import {
-  FACTORS, MAX_IMPORTANCE, STANDARD_WEIGHTS, totalImportance, sameWeights, pickFactors, sharePercent,
+  CUSTOM_PROFILE_NAME, FACTORS, MAX_IMPORTANCE, STANDARD_WEIGHTS,
+  totalImportance, sameWeights, pickFactors, sharePercent,
 } from '../weights';
 import InfoTooltip from './InfoTooltip';
-
-const FALLBACK_PRESETS = [{ id: 'STANDARD', name: 'Стандартний', importance: STANDARD_WEIGHTS }];
 
 /**
  * Розподіл ваги між чинниками: тонка сегментована смужка (8 px, зазор 2 px)
@@ -67,19 +65,8 @@ function WeightsBar({ weights }) {
  * на смужці й ручне налаштування повзунками. Окрема картка, а не рядок у
  * панелі звіту: згорнутий блок там легко було не помітити.
  */
-export default function PurposePanel({ weights, onChange }) {
-  const [presets, setPresets] = useState(FALLBACK_PRESETS);
+export default function PurposePanel({ weights, onChange, presets }) {
   const [manual, setManual] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    getWeightPresets()
-      .then(list => {
-        if (!cancelled && Array.isArray(list) && list.length > 0) setPresets(list);
-      })
-      .catch(() => { /* лишаємо запасний стандартний профіль */ });
-    return () => { cancelled = true; };
-  }, []);
 
   const current = presets.find(p => sameWeights(p.importance, weights));
   const standard = presets.find(p => p.id === 'STANDARD')?.importance ?? STANDARD_WEIGHTS;
@@ -89,7 +76,7 @@ export default function PurposePanel({ weights, onChange }) {
     <div className="purpose-panel">
       <div className="purpose-header">
         <h3>Призначення ділянки</h3>
-        {!current && <span className="purpose-custom">Власні ваги</span>}
+        {!current && <span className="purpose-custom">{CUSTOM_PROFILE_NAME}</span>}
       </div>
       <p className="purpose-hint">Для чого оцінюємо придатність?</p>
 

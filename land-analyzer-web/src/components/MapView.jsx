@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMapHtml } from '../api';
 import { waitForMap, getMap, renderDrawLayer, clearDrawLayer } from '../mapBridge';
 import { pointsToQuery } from '../geo';
@@ -12,8 +12,13 @@ const BLANK_MAP = { lat: 49.8397, lon: 24.0297 };
 // тому відсуваємо камеру вже після завантаження, через міст до карти.
 const BLANK_MAP_ZOOM = 13;
 
-export default function MapView({ data, drawMode, busy, onStartDraw, onCancelDraw, onFinishDraw }) {
+export default function MapView({ data, drawMode, busy, onStartDraw, onCancelDraw, onFinishDraw, frameRef }) {
   const iframeRef = useRef(null);
+  // Той самий iframe потрібен і згори: панель звіту перемикає через нього шари карти.
+  const attachIframe = useCallback(el => {
+    iframeRef.current = el;
+    if (frameRef) frameRef.current = el;
+  }, [frameRef]);
   const [loading, setLoading] = useState(false);
   const [points, setPoints] = useState([]);
   const [mapReady, setMapReady] = useState(0);
@@ -117,7 +122,7 @@ export default function MapView({ data, drawMode, busy, onStartDraw, onCancelDra
     <div className="map-container">
       {loading && <div className="map-overlay">Завантаження карти...</div>}
       <iframe
-        ref={iframeRef}
+        ref={attachIframe}
         className="map-iframe"
         title="Leaflet Map"
         sandbox="allow-scripts allow-same-origin"

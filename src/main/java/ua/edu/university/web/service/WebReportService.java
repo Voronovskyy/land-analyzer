@@ -2,6 +2,7 @@ package ua.edu.university.web.service;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.lowagie.text.pdf.PdfReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -203,8 +204,16 @@ public class WebReportService {
 
     // ── Report generation ────────────────────────────────────────────────
 
+    /**
+     * PDF разом із тим, що панель «Готові звіти» показує без розбору файлу.
+     *
+     * @param pages кількість сторінок, або -1, якщо порахувати не вдалося
+     */
+    public record ReportResult(byte[] pdf, double suitability, int pages) {
+    }
+
     /** @param weights ваги чинників КП, уже перевірені контролером */
-    public byte[] generateReport(ReportRequest req, SuitabilityWeights weights) throws Exception {
+    public ReportResult generateReport(ReportRequest req, SuitabilityWeights weights) throws Exception {
         String tempDir = "Reports/temp/" + UUID.randomUUID() + "/";
         new File(tempDir).mkdirs();
 
@@ -365,10 +374,24 @@ public class WebReportService {
                     dayLength, country, geoAddress,
                     poiData, cornerElevations, annualChart, weights);
 
-            return Files.readAllBytes(Paths.get(pdfPath));
+            byte[] pdf = Files.readAllBytes(Paths.get(pdfPath));
+            return new ReportResult(pdf, suitability, countPages(pdf));
 
         } finally {
             deleteDir(new File(tempDir));
+        }
+    }
+
+    private static int countPages(byte[] pdf) {
+        PdfReader reader = null;
+        try {
+            reader = new PdfReader(pdf);
+            return reader.getNumberOfPages();
+        } catch (Exception e) {
+            logger.warn("Не вдалося порахувати сторінки звіту: {}", e.getMessage());
+            return -1;
+        } finally {
+            if (reader != null) reader.close();
         }
     }
 

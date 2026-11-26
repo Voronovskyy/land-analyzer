@@ -484,33 +484,139 @@ body {
   margin-bottom: 12px;
 }
 
-.layer-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.layer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
   margin-bottom: 12px;
 }
 
-.layer-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 13px;
+.layer-card {
+  position: relative;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.layer-label {
+.layer-card:hover {
+  border-color: var(--color-primary);
+}
+
+.layer-card.checked {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.layer-card:has(input:focus-visible) {
+  outline: 2px solid var(--color-dark);
+  outline-offset: 2px;
+}
+
+.layer-card-main {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  padding: 4px 4px 6px;
   cursor: pointer;
-  flex: 1;
 }
 
-.layer-item input[type="checkbox"] {
-  accent-color: var(--color-primary);
-  width: 15px;
-  height: 15px;
+.layer-thumb {
+  position: relative;
+  display: block;
+  height: 56px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.layer-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: filter 0.15s, opacity 0.15s;
+}
+
+/* Невибраний шар приглушений: вибір видно з першого погляду. */
+.layer-card:not(.checked) .layer-thumb img {
+  filter: grayscale(0.6);
+  opacity: 0.85;
+}
+
+/* Позначка ділянки — того ж червоного, що й межі ділянки на основній карті. */
+.layer-thumb-marker {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--color-danger);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.layer-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.layer-name {
+  margin-top: 5px;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-dark);
+}
+
+.layer-hint {
+  padding: 0 2px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--color-gray);
+}
+
+.layer-preview {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-dark);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.layer-preview:hover,
+.layer-preview:focus-visible {
+  background: #fff;
+  color: var(--color-primary);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* ── Info tooltip ── */
@@ -586,6 +692,107 @@ body {
   accent-color: var(--color-accent);
   width: 15px;
   height: 15px;
+}
+
+.ai-note {
+  font-size: 11px;
+  color: var(--color-gray);
+}
+
+.ai-password {
+  width: 100%;
+  margin: -4px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 13px;
+}
+
+.ai-password:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.report-summary {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--color-gray);
+  text-align: center;
+}
+
+.report-history {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-bg);
+}
+
+.report-history-title {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-dark);
+}
+
+.report-history ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.report-item-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.report-item-main {
+  font-size: 12.5px;
+  color: var(--color-dark);
+}
+
+.report-item-meta {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--color-gray);
+}
+
+.report-item-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.report-item-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--color-dark);
+  cursor: pointer;
+}
+
+.report-item-actions button:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 /* ── Purpose panel (ваги чинників КП) ── */
@@ -839,7 +1046,7 @@ body {
 .generate-btn {
   width: 100%;
   padding: 11px;
-  background: var(--color-dark);
+  background: var(--color-primary);
   color: #fff;
   border: none;
   border-radius: var(--radius-md);
@@ -882,99 +1089,6 @@ body {
   font-size: 12px;
   color: var(--color-gray);
   text-align: center;
-}
-
-/* ── AI Password Modal ── */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-}
-
-.modal-box {
-  background: var(--color-surface);
-  border-radius: var(--radius-xl);
-  padding: 24px;
-  width: 320px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-}
-
-.modal-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-dark);
-  margin-bottom: 8px;
-}
-
-.modal-desc {
-  font-size: 13px;
-  color: var(--color-gray);
-  margin-bottom: 16px;
-  line-height: 1.5;
-}
-
-.modal-input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border-input);
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  outline: none;
-  box-sizing: border-box;
-  transition: border-color 0.2s;
-}
-
-.modal-input:focus {
-  border-color: var(--color-primary);
-}
-
-.modal-error {
-  color: var(--color-danger);
-  font-size: 12px;
-  margin-top: 6px;
-}
-
-.modal-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.modal-cancel {
-  flex: 1;
-  padding: 10px;
-  background: var(--color-bg);
-  color: var(--color-gray);
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.modal-cancel:hover {
-  background: var(--color-bg-hover);
-}
-
-.modal-confirm {
-  flex: 1;
-  padding: 10px;
-  background: var(--color-primary);
-  color: #fff;
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.modal-confirm:hover {
-  background: var(--color-primary-hover);
 }
 
 /* ── 3D Button ── */

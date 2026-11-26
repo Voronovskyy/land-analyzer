@@ -1,83 +1,29 @@
-import { useState } from 'react';
-import { generateReport } from '../api';
-import { totalImportance } from '../weights';
+import { useRef, useState } from 'react';
+import { downloadUrl, generateReport } from '../api';
+import { LAYERS, estimatePages } from '../layers';
+import { presetNameById, profileName, totalImportance } from '../weights';
 import InfoTooltip from './InfoTooltip';
+import LayerCard from './LayerCard';
 
-const LAYERS = [
-  {
-    key: 'SCHEME',
-    label: 'Схема (OSM)',
-    info: 'Топографічна схема з OpenStreetMap: дороги, будівлі, межі. Включає аналіз інфраструктури та анотовану карту з позначками транспортної доступності.',
-  },
-  {
-    key: 'SATELLITE',
-    label: 'Супутник',
-    info: 'Супутниковий знімок високої роздільності від ESRI. Включає ретроспективний аналіз змін на ділянці за допомогою Claude AI.',
-  },
-  {
-    key: 'TERRAIN',
-    label: 'Рельєф',
-    info: 'Топографічна карта рельєфу з горизонталями від ESRI. Включає аналіз придатності для будівництва та сільськогосподарського використання.',
-  },
-  {
-    key: 'DEM',
-    label: 'Цифрова модель висот',
-    info: 'Digital Elevation Model від OpenTopoMap. Показує висотні відмітки поверхні. Включає аналіз рельєфу та ризиків підтоплення.',
-  },
-  {
-    key: 'NDVI',
-    label: 'Вегетаційний індекс (NDVI)',
-    info: 'Знімок Sentinel-2 від EOX. Зелені зони — активна рослинність, коричневі — голий ґрунт. Включає агрокліматичний аналіз та оцінку родючості.',
-  },
-  {
-    key: 'SLOPE',
-    label: 'Ухил поверхні',
-    info: 'Hillshade від ESRI Elevation Services. Показує напрямок та крутизну схилів. Включає аналіз ерозійних ризиків та придатності для обробітку.',
-  },
-];
+const AI_PASSWORD_KEY = 'landAnalyzer.aiPassword';
+const MAX_REPORTS = 5;
 
-function AiPasswordModal({ onConfirm, onCancel }) {
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState(null);
+// Пароль AI просимо раз за сесію вкладки: sessionStorage зникає разом із нею.
+function loadAiPassword() {
+  try {
+    return sessionStorage.getItem(AI_PASSWORD_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!password.trim()) {
-      setError('Введіть пароль');
-      return;
-    }
-    onConfirm(password);
-  };
-
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box">
-        <h3 className="modal-title">Доступ до AI-аналізу</h3>
-        <p className="modal-desc">
-          Для генерації звіту з аналізом Claude AI введіть пароль доступу.
-        </p>
-        <form onSubmit={handleSubmit}>
-          <input
-            className="modal-input"
-            type="password"
-            placeholder="Пароль доступу"
-            value={password}
-            onChange={e => { setPassword(e.target.value); setError(null); }}
-            autoFocus
-          />
-          {error && <div className="modal-error">{error}</div>}
-          <div className="modal-actions">
-            <button type="button" className="modal-cancel" onClick={onCancel}>
-              Скасувати
-            </button>
-            <button type="submit" className="modal-confirm">
-              Підтвердити
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
+function storeAiPassword(value) {
+  try {
+    if (value) sessionStorage.setItem(AI_PASSWORD_KEY, value);
+    else sessionStorage.removeItem(AI_PASSWORD_KEY);
+  } catch {
+    // Сховище недоступне — пароль просто не запам'ятається.
+  }
 }
 
 const progressLabel = (p, aiEnabled) => {
@@ -88,22 +34,31 @@ const progressLabel = (p, aiEnabled) => {
   return 'Готово!';
 };
 
-export default function ReportPanel({ searchData, weights }) {
+const formatTime = (date) => date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+
+export default function ReportPanel({ searchData, weights, presets, onPreviewLayer }) {
   const [layers, setLayers] = useState(['SCHEME', 'SATELLITE', 'TERRAIN']);
   const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiPassword, setAiPassword] = useState(loadAiPassword);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(null);
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  // Звіти цієї сесії: щоб порівняти профілі ваг, не шукаючи файли в завантаженнях.
+  const [reports, setReports] = useState([]);
+  const passwordRef = useRef(null);
 
   if (!searchData) return null;
 
   const weightsValid = totalImportance(weights) > 0;
+  const profile = profileName(weights, presets);
 
   const toggleLayer = (key) => {
-    setLayers(prev =>
-      prev.includes(key) ? prev.filter(l => l !== key) : [...prev, key]
-    );
+    setLayers(prev => (prev.includes(key) ? prev.filter(l => l !== key) : [...prev, key]));
+  };
+
+  const changePassword = (value) => {
+    setAiPassword(value);
+    storeAiPassword(value);
   };
 
   const handleGenerateClick = () => {
@@ -111,27 +66,23 @@ export default function ReportPanel({ searchData, weights }) {
       setError('Оберіть хоча б один шар карти');
       return;
     }
-    setError(null);
-    if (aiEnabled) {
-      setShowPasswordModal(true);
-    } else {
-      runGenerate(null);
+    if (aiEnabled && !aiPassword.trim()) {
+      setError('Введіть пароль доступу до AI');
+      passwordRef.current?.focus();
+      return;
     }
+    setError(null);
+    runGenerate();
   };
 
-  const handlePasswordConfirm = (password) => {
-    setShowPasswordModal(false);
-    runGenerate(password);
-  };
-
-  const runGenerate = async (aiPassword) => {
+  const runGenerate = async () => {
     setLoading(true);
     setProgress(0);
     const interval = setInterval(() => {
       setProgress(p => Math.min(92, p + (92 - p) * 0.06 + 0.4));
     }, 400);
     try {
-      await generateReport({
+      const result = await generateReport({
         lat: searchData.lat,
         lon: searchData.lon,
         title: `${searchData.lat.toFixed(6)}, ${searchData.lon.toFixed(6)}`,
@@ -144,11 +95,31 @@ export default function ReportPanel({ searchData, weights }) {
         boundaries: searchData.boundaries,
         layers,
         aiEnabled,
-        aiPassword,
+        aiPassword: aiEnabled ? aiPassword.trim() : null,
         weights,
       });
       clearInterval(interval);
       setProgress(100);
+
+      const url = URL.createObjectURL(result.blob);
+      const filename = `LandReport_${Date.now()}.pdf`;
+      downloadUrl(url, filename);
+
+      const report = {
+        id: Date.now(),
+        url,
+        filename,
+        time: formatTime(new Date()),
+        suitability: result.suitability,
+        // Назва з відповіді сервера — та сама, що надрукована в PDF.
+        profile: presetNameById(result.profileId, presets) ?? profile,
+        pages: result.pages,
+        place: `${searchData.lat.toFixed(4)}, ${searchData.lon.toFixed(4)}`,
+      };
+      const next = [report, ...reports];
+      next.slice(MAX_REPORTS).forEach(r => URL.revokeObjectURL(r.url));
+      setReports(next.slice(0, MAX_REPORTS));
+
       await new Promise(r => setTimeout(r, 400));
     } catch (e) {
       clearInterval(interval);
@@ -156,7 +127,9 @@ export default function ReportPanel({ searchData, weights }) {
       // повідомлення не було видно, що сервер ще працював, а здався клієнт.
       const timedOut = e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT';
       if (e.response?.status === 401) {
-        setError('Невірний пароль. AI-аналіз недоступний.');
+        setError('Невірний пароль доступу до AI. Введіть його ще раз.');
+        changePassword('');
+        passwordRef.current?.focus();
       } else if (e.response?.status === 400) {
         setError('Сервер не прийняв ваги чинників. Скиньте їх до стандартних і спробуйте ще раз.');
       } else if (timedOut) {
@@ -172,64 +145,108 @@ export default function ReportPanel({ searchData, weights }) {
   };
 
   return (
-    <>
-      <div className="report-panel">
-        <h3>Генерація PDF-звіту</h3>
+    <div className="report-panel">
+      <h3>Генерація PDF-звіту</h3>
 
-        <div className="layer-list">
-          {LAYERS.map(l => (
-            <div key={l.key} className="layer-item">
-              <label className="layer-label">
-                <input
-                  type="checkbox"
-                  checked={layers.includes(l.key)}
-                  onChange={() => toggleLayer(l.key)}
-                  disabled={loading}
-                />
-                {l.label}
-              </label>
-              <InfoTooltip text={l.info} />
-            </div>
-          ))}
-        </div>
-
-        <label className="ai-toggle">
-          <input
-            type="checkbox"
-            checked={aiEnabled}
-            onChange={e => setAiEnabled(e.target.checked)}
+      <div className="layer-grid" role="group" aria-label="Шари карти у звіті">
+        {LAYERS.map(l => (
+          <LayerCard
+            key={l.key}
+            layer={l}
+            lat={searchData.lat}
+            lon={searchData.lon}
+            checked={layers.includes(l.key)}
             disabled={loading}
+            onToggle={() => toggleLayer(l.key)}
+            onPreview={() => onPreviewLayer?.(l.mapKey)}
           />
-          Аналіз AI (займає ~60 сек)
-          <InfoTooltip text="Вмикає 6 аналізів від Claude AI: інфраструктура, рельєф, DEM, NDVI, ретроспектива, ухили. Кожен аналіз — окрема сторінка у PDF з текстовими висновками." />
-        </label>
-
-        {error && <div className="error-msg">{error}</div>}
-
-        <button
-          className="generate-btn"
-          onClick={handleGenerateClick}
-          disabled={loading || !weightsValid}
-        >
-          {loading ? 'Генерація PDF...' : 'Завантажити PDF-звіт'}
-        </button>
-
-        {loading && (
-          <div className="progress-wrap">
-            <div className="progress-bar">
-              <div className="progress-fill" style={{ width: `${progress}%` }} />
-            </div>
-            <div className="progress-text">{progressLabel(progress, aiEnabled)}</div>
-          </div>
-        )}
+        ))}
       </div>
 
-      {showPasswordModal && (
-        <AiPasswordModal
-          onConfirm={handlePasswordConfirm}
-          onCancel={() => setShowPasswordModal(false)}
+      <label className="ai-toggle">
+        <input
+          type="checkbox"
+          checked={aiEnabled}
+          onChange={e => setAiEnabled(e.target.checked)}
+          disabled={loading}
+        />
+        Висновки Claude AI
+        <span className="ai-note">+~60 с</span>
+        <InfoTooltip text="Експертний висновок Claude до кожного обраного шару — на сторінці цього шару в PDF. Потрібен пароль доступу." />
+      </label>
+      {aiEnabled && (
+        <input
+          ref={passwordRef}
+          className="ai-password"
+          type="password"
+          placeholder="Пароль доступу до AI"
+          aria-label="Пароль доступу до AI"
+          autoComplete="current-password"
+          value={aiPassword}
+          onChange={e => changePassword(e.target.value)}
+          disabled={loading}
         />
       )}
-    </>
+
+      <div className="report-summary">
+        ≈ {estimatePages(layers.length)} стор. · {profile}{aiEnabled ? ' · з висновками AI' : ''}
+      </div>
+
+      {error && <div className="error-msg">{error}</div>}
+
+      <button
+        className="generate-btn"
+        onClick={handleGenerateClick}
+        disabled={loading || !weightsValid}
+      >
+        {loading ? 'Генерація PDF...' : 'Згенерувати PDF-звіт'}
+      </button>
+
+      {loading && (
+        <div className="progress-wrap">
+          <div className="progress-bar">
+            <div className="progress-fill" style={{ width: `${progress}%` }} />
+          </div>
+          <div className="progress-text">{progressLabel(progress, aiEnabled)}</div>
+        </div>
+      )}
+
+      {reports.length > 0 && (
+        <div className="report-history">
+          <div className="report-history-title">Готові звіти</div>
+          <ul>
+            {reports.map(r => (
+              <li key={r.id} className="report-item">
+                <div className="report-item-text">
+                  <div className="report-item-main">
+                    <strong>{r.suitability != null ? `КП ${Math.round(r.suitability * 100)} %` : 'КП —'}</strong>
+                    {' · '}{r.profile}
+                  </div>
+                  <div className="report-item-meta">
+                    {[r.time, r.pages ? `${r.pages} стор.` : null, r.place].filter(Boolean).join(' · ')}
+                  </div>
+                </div>
+                <div className="report-item-actions">
+                  <button type="button" onClick={() => window.open(r.url, '_blank')}>
+                    Відкрити
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadUrl(r.url, r.filename)}
+                    aria-label="Завантажити ще раз"
+                    title="Завантажити ще раз"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+                    </svg>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

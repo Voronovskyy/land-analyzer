@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import SearchBar from './components/SearchBar';
 import MapView from './components/MapView';
 import PricePanel from './components/PricePanel';
 import PurposePanel from './components/PurposePanel';
 import ReportPanel from './components/ReportPanel';
 import ThreeDView from './components/ThreeDView';
-import { searchPlot } from './api';
-import { loadSavedWeights, saveWeights } from './weights';
+import { getWeightPresets, searchPlot } from './api';
+import { showBaseLayer } from './mapBridge';
+import { FALLBACK_PRESETS, loadSavedWeights, saveWeights } from './weights';
 import './App.css';
 
 export default function App() {
@@ -17,8 +18,23 @@ export default function App() {
   const [drawMode, setDrawMode] = useState(false);
   // Ваги задає картка «Призначення ділянки», а читає панель звіту.
   const [weights, setWeights] = useState(loadSavedWeights);
+  const [presets, setPresets] = useState(FALLBACK_PRESETS);
+  // Iframe карти: панель звіту через нього показує обраний шар на карті.
+  const mapFrameRef = useRef(null);
 
   useEffect(() => { saveWeights(weights); }, [weights]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getWeightPresets()
+      .then(list => {
+        if (!cancelled && Array.isArray(list) && list.length > 0) setPresets(list);
+      })
+      .catch(() => { /* лишаємо запасний стандартний профіль */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const previewLayer = useCallback(key => showBaseLayer(mapFrameRef.current, key), []);
 
   /** Повертає true, якщо ділянку знайдено — режим малювання це використовує,
    *  щоб не стирати намальовані точки після невдалої спроби. */
@@ -69,6 +85,7 @@ export default function App() {
         <div className={searchData ? 'content-grid' : 'content-grid content-grid--empty'}>
           <div className="map-section">
             <MapView
+              frameRef={mapFrameRef}
               data={searchData}
               drawMode={drawMode}
               busy={loading}
@@ -84,8 +101,13 @@ export default function App() {
               <button className="threed-btn" onClick={() => setShow3d(true)}>
                 3D Модель ділянки
               </button>
-              <PurposePanel weights={weights} onChange={setWeights} />
-              <ReportPanel searchData={searchData} weights={weights} />
+              <PurposePanel weights={weights} onChange={setWeights} presets={presets} />
+              <ReportPanel
+                searchData={searchData}
+                weights={weights}
+                presets={presets}
+                onPreviewLayer={previewLayer}
+              />
             </aside>
           )}
         </div>

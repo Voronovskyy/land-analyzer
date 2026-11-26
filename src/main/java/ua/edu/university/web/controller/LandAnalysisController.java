@@ -111,12 +111,18 @@ public class LandAnalysisController {
         try {
             logger.info("Report generation started: lat={}, lon={}, layers={}, weights={}",
                     request.getLat(), request.getLon(), request.getLayers(), weights.describe());
-            byte[] pdf = reportService.generateReport(request, weights);
+            WebReportService.ReportResult report = reportService.generateReport(request, weights);
             String filename = "LandReport_" + System.currentTimeMillis() + ".pdf";
-            return ResponseEntity.ok()
+            // Для панелі «Готові звіти»: КП, профіль і обсяг без розбору PDF у браузері.
+            // Читати їх фронтенду дозволяє exposedHeaders у WebConfig.
+            ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
-                    .contentType(MediaType.APPLICATION_PDF)
-                    .body(pdf);
+                    .header("X-Suitability", String.format(Locale.US, "%.2f", report.suitability()))
+                    .header("X-Weights-Profile", weights.profileId());
+            if (report.pages() > 0) {
+                response.header("X-Report-Pages", String.valueOf(report.pages()));
+            }
+            return response.contentType(MediaType.APPLICATION_PDF).body(report.pdf());
         } catch (Exception e) {
             logger.error("Report generation failed: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError().build();

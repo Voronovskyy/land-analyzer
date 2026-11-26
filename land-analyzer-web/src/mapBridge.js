@@ -40,6 +40,23 @@ export function getMap(iframe) {
   return { map: win.map, L: win.L, win };
 }
 
+/**
+ * Перемикає основу карти на інший шар. Шари MapHtmlBuilder кладе в глобальний
+ * об'єкт `layers` iframe; стандартний перемикач Leaflet сам оновить свою
+ * позначку, бо стежить за додаванням і зняттям шарів.
+ * Повертає false, якщо карта ще не готова або такого шару немає.
+ */
+export function showBaseLayer(iframe, key) {
+  const ctx = getMap(iframe);
+  const layers = ctx && ctx.win.layers;
+  if (!layers || !layers[key]) return false;
+  Object.values(layers).forEach(layer => {
+    if (ctx.map.hasLayer(layer)) ctx.map.removeLayer(layer);
+  });
+  layers[key].addTo(ctx.map);
+  return true;
+}
+
 const DRAW_STYLE_ID = 'draw-vertex-style';
 
 /**
