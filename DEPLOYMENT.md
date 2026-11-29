@@ -96,8 +96,9 @@ git commit -m "Опис змін"
 
 ### Крок 2 — Запушити на GitHub
 ```bash
-git -c http.sslVerify=false push land-analyzer improvements:main
+git push
 ```
+(`origin` = GitHub, гілка `improvements` відстежує `origin/main`)
 
 ### Крок 3 — Автоматичний деплой
 - **Railway** (backend) — автоматично починає rebuild після push (~4–6 хв)
@@ -133,11 +134,12 @@ git -c http.sslVerify=false push land-analyzer improvements:main
 
 ## Пароль для AI-аналізу
 
-Поточний пароль: задається через `AI_ACCESS_PASSWORD` на Railway.
-Локально — значення в `src/main/resources/application.properties`:
+Пароль задається **лише** через env-змінну `AI_ACCESS_PASSWORD` (на Railway — у Variables).
+У репозиторії його немає і не має бути. Локально — задати змінну перед запуском:
+```powershell
+$env:AI_ACCESS_PASSWORD = "<пароль>"
 ```
-AI_ACCESS_PASSWORD=land2024
-```
+Якщо змінну не задано, AI-аналіз відхиляється для всіх запитів (`401`).
 
 Щоб змінити пароль на продакшні — оновити змінну на Railway (без перезапуску коду).
 
