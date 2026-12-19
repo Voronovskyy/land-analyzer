@@ -645,6 +645,7 @@ public class PdfReportService {
         if (!name.isEmpty()) sb.append(name);
         if (!type.isEmpty()) sb.append(name.isEmpty() ? type : " (" + type + ")");
         if (dist > 0) sb.append(" · ~").append(dist).append(" м");
+        else if (dist < 0) sb.append(" · відстань невідома");
         return sb.length() > 0 ? sb.toString() : "дані присутні";
     }
 

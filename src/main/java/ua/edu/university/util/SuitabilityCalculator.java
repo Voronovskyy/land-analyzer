@@ -286,7 +286,7 @@ public class SuitabilityCalculator {
             }
         } else {
             long dist = safeLong(i, "water_distance_m");
-            if (dist < 0) reason = "водойму виявлено, відстань не визначено";
+            if (dist < 0) reason = "водойму виявлено, відстань невідома";
             else if (dist < 80) reason = "вода за ~" + dist + " м — надто близько, ризик підтоплення";
             else if (dist < 300) reason = "вода за ~" + dist + " м — оптимально";
             else if (dist < 1000) reason = "вода за ~" + dist + " м";

@@ -125,6 +125,7 @@ public class PlotFactsBuilder {
         if (!name.isEmpty()) sb.append(sb.length() > 0 ? " " : "").append(name);
         if (sb.length() == 0) sb.append("водний об'єкт");
         if (dist > 0) sb.append(", ~").append(dist).append(" м");
+        else if (dist < 0) sb.append(", відстань невідома");
         return sb.toString();
     }
 

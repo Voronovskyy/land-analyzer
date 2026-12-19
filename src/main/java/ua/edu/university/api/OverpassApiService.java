@@ -90,13 +90,16 @@ public class OverpassApiService extends BaseApiService {
      * не торкає.
      */
     private String buildCombinedQuery(double lat, double lon) {
+        // Квадрат навколо ділянки з півстороною RADIUS_WATER — межа, до якої
+        // обрізається геометрія членів relation (див. нижче).
+        double dLat = RADIUS_WATER / 111_320.0;
+        double dLon = RADIUS_WATER / (111_320.0 * Math.cos(Math.toRadians(lat)));
         return String.format(Locale.US,
                 "[out:json][timeout:40];" +
                         "(" +
                         "  way[\"power\"~\"line|cable|minor_line\"](around:%d,%f,%f);" +
                         "  node[\"power\"~\"tower|pole\"](around:%d,%f,%f);" +
                         "  way[\"waterway\"~\"river|stream|canal|drain\"](around:%d,%f,%f);" +
-                        "  relation[\"waterway\"~\"river|stream|canal\"](around:%d,%f,%f);" +
                         "  way[\"highway\"~\"trunk|primary|secondary|tertiary|residential\"](around:%d,%f,%f);" +
                         "  node[\"amenity\"~\"grave_yard|crematorium\"](around:%d,%f,%f);" +
                         "  way[\"landuse\"~\"cemetery|grave_yard\"](around:%d,%f,%f);" +
@@ -107,10 +110,16 @@ public class OverpassApiService extends BaseApiService {
                         "  node[\"shop\"~\"%s\"](around:%d,%f,%f);" +
                         "  node[\"leisure\"~\"%s\"](around:%d,%f,%f);" +
                         ");" +
-                        "out geom tags;",
+                        "out geom tags;" +
+                        // Relation (річка з кількох way) окремо: «out geom tags»
+                        // не виводить її членів, лишаючи самі bounds, і відстань
+                        // рахувалась до центру прямокутника всієї річки (~17 км
+                        // для Зубри біля вул. Угорської). Тут члени йдуть із
+                        // геометрією, обрізаною до квадрата навколо ділянки.
+                        "relation[\"waterway\"~\"river|stream|canal\"](around:%d,%f,%f);" +
+                        "out geom(%f,%f,%f,%f);",
                 RADIUS_POWER, lat, lon,
                 RADIUS_POWER, lat, lon,
-                RADIUS_WATER, lat, lon,
                 RADIUS_WATER, lat, lon,
                 RADIUS_ROAD, lat, lon,
                 RADIUS_PROXIMITY, lat, lon,
@@ -120,7 +129,9 @@ public class OverpassApiService extends BaseApiService {
                 RADIUS_PROXIMITY, lat, lon,
                 POI_AMENITIES, RADIUS_POI_AMENITY, lat, lon,
                 POI_SHOPS, RADIUS_POI_SHOP, lat, lon,
-                POI_LEISURE, RADIUS_POI_LEISURE, lat, lon);
+                POI_LEISURE, RADIUS_POI_LEISURE, lat, lon,
+                RADIUS_WATER, lat, lon,
+                lat - dLat, lon - dLon, lat + dLat, lon + dLon);
     }
 
     /**
@@ -289,13 +300,16 @@ public class OverpassApiService extends BaseApiService {
                 minPowerDist < Double.MAX_VALUE ? Math.round(minPowerDist) : -1);
         result.addProperty("water_nearby", hasWater);
         result.addProperty("water_count", 1);
-        result.addProperty("water_distance_m", hasWater ? Math.round(waterDist) : -1);
+        // −1 — «відстань невідома»: об'єкт знайдено, але жодної його
+        // координати у відповіді немає. Math.round(Double.MAX_VALUE) дав би
+        // Long.MAX_VALUE, і оцінка вважала б воду дуже далекою.
+        result.addProperty("water_distance_m", knownDistance(waterDist));
         result.addProperty("water_name", waterName);
         result.addProperty("water_type", hasWater ? localizeWaterType(chosenType) : "");
         // Нелокалізований тип — щоб оцінка не порівнювала українські рядки.
         result.addProperty("water_type_raw", hasWater ? chosenType : "");
         result.addProperty("drain_nearby", drainDist != null);
-        result.addProperty("drain_distance_m", drainDist != null ? Math.round(drainDist) : -1);
+        result.addProperty("drain_distance_m", drainDist != null ? knownDistance(drainDist) : -1);
         result.addProperty("road_nearby", hasRoad);
         result.addProperty("road_count", 1);
         result.addProperty("road_distance_m", hasRoad ? Math.round(minRoadDist) : -1);
@@ -311,6 +325,11 @@ public class OverpassApiService extends BaseApiService {
 
     // ─── Відстань від елемента до точки (Haversine) ───────────────────────
 
+    /** Метри, або −1, якщо відстань не обчислено (від'ємна чи Double.MAX_VALUE). */
+    private static long knownDistance(double dist) {
+        return dist >= 0 && dist < Double.MAX_VALUE ? Math.round(dist) : -1;
+    }
+
     private double extractDistance(JsonObject el, double refLat, double refLon) {
         return closestPoint(el, refLat, refLon)[2];
     }
@@ -320,39 +339,58 @@ public class OverpassApiService extends BaseApiService {
      * Для way з geometry — перебирає всі вузли; для node — бере lat/lon напряму.
      */
     private double[] closestPoint(JsonObject el, double refLat, double refLon) {
+        double[] best = {0, 0, Double.MAX_VALUE};
         try {
             // Way з повною геометрією — перебираємо всі вузли
             if (el.has("geometry")) {
-                JsonArray geom = el.getAsJsonArray("geometry");
-                double bestLat = 0, bestLon = 0, bestDist = Double.MAX_VALUE;
-                for (int i = 0; i < geom.size(); i++) {
-                    JsonObject pt = geom.get(i).getAsJsonObject();
-                    double lat = pt.get("lat").getAsDouble();
-                    double lon = pt.get("lon").getAsDouble();
-                    double d = haversine(refLat, refLon, lat, lon);
-                    if (d < bestDist) {
-                        bestDist = d;
-                        bestLat = lat;
-                        bestLon = lon;
+                closestInGeometry(el.getAsJsonArray("geometry"), refLat, refLon, best);
+            }
+            // Relation (напр. річка, зібрана з кількох way) власного geometry
+            // не має — геометрія лежить у членах. Без цього відстань лишалась
+            // Double.MAX_VALUE і йшла у звіт як 9·10¹⁸ м.
+            if (best[2] == Double.MAX_VALUE && el.has("members")) {
+                JsonArray members = el.getAsJsonArray("members");
+                for (int i = 0; i < members.size(); i++) {
+                    JsonObject m = members.get(i).getAsJsonObject();
+                    if (m.has("geometry")) {
+                        closestInGeometry(m.getAsJsonArray("geometry"), refLat, refLon, best);
+                    } else if (m.has("lat") && m.has("lon")) {
+                        consider(m.get("lat").getAsDouble(), m.get("lon").getAsDouble(), refLat, refLon, best);
                     }
                 }
-                return new double[]{bestLat, bestLon, bestDist};
             }
-            // Node або way із center-координатою
-            double lat, lon;
+            if (best[2] < Double.MAX_VALUE) return best;
+
+            // Node або center-координата. Центр bounds навмисно не беремо:
+            // для протяжної річки він лежить за десятки кілометрів від
+            // найближчого берега — краще чесне «відстань невідома» (−1).
             if (el.has("center")) {
                 JsonObject c = el.getAsJsonObject("center");
-                lat = c.get("lat").getAsDouble();
-                lon = c.get("lon").getAsDouble();
+                consider(c.get("lat").getAsDouble(), c.get("lon").getAsDouble(), refLat, refLon, best);
             } else if (el.has("lat") && el.has("lon")) {
-                lat = el.get("lat").getAsDouble();
-                lon = el.get("lon").getAsDouble();
-            } else {
-                return new double[]{0, 0, Double.MAX_VALUE};
+                consider(el.get("lat").getAsDouble(), el.get("lon").getAsDouble(), refLat, refLon, best);
             }
-            return new double[]{lat, lon, haversine(refLat, refLon, lat, lon)};
+            return best;
         } catch (Exception e) {
-            return new double[]{0, 0, Double.MAX_VALUE};
+            return best;
+        }
+    }
+
+    private void closestInGeometry(JsonArray geom, double refLat, double refLon, double[] best) {
+        for (int i = 0; i < geom.size(); i++) {
+            if (!geom.get(i).isJsonObject()) continue;  // Overpass віддає null для вузлів поза bbox
+            JsonObject pt = geom.get(i).getAsJsonObject();
+            if (!pt.has("lat") || !pt.has("lon")) continue;
+            consider(pt.get("lat").getAsDouble(), pt.get("lon").getAsDouble(), refLat, refLon, best);
+        }
+    }
+
+    private void consider(double lat, double lon, double refLat, double refLon, double[] best) {
+        double d = haversine(refLat, refLon, lat, lon);
+        if (d < best[2]) {
+            best[0] = lat;
+            best[1] = lon;
+            best[2] = d;
         }
     }
 
