@@ -424,8 +424,10 @@ public class OverpassApiService extends BaseApiService {
             for (int i = 0; i < Math.min(5, list.size()); i++) result.add(list.get(i));
             return result;
         } catch (Exception e) {
+            // null, а не порожній масив: інакше збій ішов у звіт і в AI-промт
+            // як «у радіусі 2 км нічого не виявлено».
             logger.error("getNearbyPOIs error: {}", e.getMessage());
-            return new JsonArray();
+            return null;
         }
     }
 

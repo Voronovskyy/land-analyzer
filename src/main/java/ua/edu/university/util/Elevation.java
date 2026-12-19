@@ -23,6 +23,25 @@ public final class Elevation {
         return !Double.isNaN(elevation);
     }
 
+    /** Межі, поза якими значення з DEM — це піксель без даних, а не реальна висота. */
+    public static final double MIN_PLAUSIBLE = -500;
+    public static final double MAX_PLAUSIBLE = 9000;
+
+    /**
+     * Terrarium кодує «немає даних» кольором, який розкодовується у
+     * правдоподібне на вигляд число (напр. −32768 м). Без цієї перевірки
+     * такий кут давав перепад висот у тисячі метрів.
+     */
+    public static boolean isPlausible(double elevation) {
+        return elevation >= MIN_PLAUSIBLE && elevation <= MAX_PLAUSIBLE;
+    }
+
+    /** Лише виміряні значення; null → порожній масив. */
+    public static double[] knownOnly(double[] values) {
+        if (values == null) return new double[0];
+        return java.util.Arrays.stream(values).filter(Elevation::isKnown).toArray();
+    }
+
     /** Виміряну висоту форматує за шаблоном (Locale.US), невиміряну подає як «н/д». */
     public static String format(double elevation, String pattern) {
         return format(elevation, Locale.US, pattern);

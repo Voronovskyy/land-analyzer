@@ -21,6 +21,9 @@ import static ua.edu.university.util.PdfCellHelper.*;
  */
 public class PlotFactsBuilder {
 
+    static final String INFRA_UNAVAILABLE = "дані про інфраструктуру недоступні "
+            + "(запит до геосервісу не вдався; наявність чи відсутність об'єктів не встановлено)";
+
     /** Порожній рядок означає «фактів немає» — промт тоді лишається як був. */
     public static String build(String areaHa, double elevation, double[] cornerElevations,
                                List<Coordinate> boundaries,
@@ -31,10 +34,16 @@ public class PlotFactsBuilder {
         addIfPresent(lines, "Адреса", formatAddress(geoAddress));
         addIfPresent(lines, "Площа", areaHa);
         addIfPresent(lines, "Рельєф", formatRelief(elevation, cornerElevations, boundaries));
-        addIfPresent(lines, "Дорога", formatRoad(infra));
-        addIfPresent(lines, "Водний об'єкт", formatWater(infra));
-        addIfPresent(lines, "Електромережі", formatPower(infra));
-        addIfPresent(lines, "Санітарні чинники", formatHazards(infra));
+        if (infra == null) {
+            // Без цього рядка блок просто не мав пунктів про дороги, воду й
+            // ЛЕП, і модель подавала збій Overpass як відсутність об'єктів.
+            addIfPresent(lines, "Інфраструктура", INFRA_UNAVAILABLE);
+        } else {
+            addIfPresent(lines, "Дорога", formatRoad(infra));
+            addIfPresent(lines, "Водний об'єкт", formatWater(infra));
+            addIfPresent(lines, "Електромережі", formatPower(infra));
+            addIfPresent(lines, "Санітарні чинники", formatHazards(infra));
+        }
         addIfPresent(lines, "Клімат", formatClimate(climate));
         addIfPresent(lines, "Тривалість світлового дня", dayLength);
         addIfPresent(lines, "Об'єкти поруч", formatPoi(poi));
@@ -65,16 +74,21 @@ public class PlotFactsBuilder {
         if (Elevation.isKnown(elevation)) {
             parts.add(String.format(Locale.US, "%.1f м н.р.м.", elevation));
         }
-        if (ce != null && ce.length >= 4) {
-            double min = ce[0], max = ce[0];
-            for (double v : ce) {
+        // Невиміряні кути пропускаємо; з одного кута перепад не визначити.
+        double[] known = Elevation.knownOnly(ce);
+        if (known.length >= 2) {
+            double min = known[0], max = known[0];
+            for (double v : known) {
                 min = Math.min(min, v);
                 max = Math.max(max, v);
             }
             double delta = max - min;
             String relief = String.format(Locale.US, "перепад висот по кутах %.1f м", delta);
+            if (known.length < ce.length) {
+                relief += " (виміряно " + known.length + " з " + ce.length + " кутів)";
+            }
             double slope = estimateSlopeDegrees(delta, boundaries);
-            if (slope >= 0) relief += String.format(Locale.US, " (ухил ~%.1f°)", slope);
+            if (slope >= 0) relief += String.format(Locale.US, ", ухил ~%.1f°", slope);
             parts.add(relief);
         }
         // Явно кажемо, що висоти немає: без цього рядка модель домислює її сама.
@@ -146,8 +160,10 @@ public class PlotFactsBuilder {
         return parts.isEmpty() ? null : String.join(", ", parts);
     }
 
+    /** null — запит до Overpass не вдався; порожній масив — справді нічого немає. */
     private static String formatPoi(JsonArray poi) {
-        if (poi == null || poi.size() == 0) return "у радіусі 2 км нічого не виявлено";
+        if (poi == null) return INFRA_UNAVAILABLE;
+        if (poi.size() == 0) return "у радіусі 2 км нічого не виявлено";
         List<String> parts = new ArrayList<>();
         for (int i = 0; i < poi.size(); i++) {
             JsonObject p = poi.get(i).getAsJsonObject();

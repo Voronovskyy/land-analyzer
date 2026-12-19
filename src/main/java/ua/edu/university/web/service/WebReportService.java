@@ -208,9 +208,10 @@ public class WebReportService {
     /**
      * PDF разом із тим, що панель «Готові звіти» показує без розбору файлу.
      *
-     * @param pages кількість сторінок, або -1, якщо порахувати не вдалося
+     * @param pages    кількість сторінок, або -1, якщо порахувати не вдалося
+     * @param coverage частка ваги чинників КП, для яких є дані (1.0 — усі шість)
      */
-    public record ReportResult(byte[] pdf, double suitability, int pages) {
+    public record ReportResult(byte[] pdf, double suitability, int pages, double coverage) {
     }
 
     /** @param weights ваги чинників КП, уже перевірені контролером */
@@ -243,7 +244,7 @@ public class WebReportService {
                     () -> countryService.getRegionalContext());
             JsonObject geoAddress = within(budget.forCall(), "reverse geocode", null,
                     () -> geoApiService.getReverseGeocode(lat, lon));
-            JsonArray poiData = within(budget.forCall(), "POI", new JsonArray(),
+            JsonArray poiData = within(budget.forCall(), "POI", null,
                     () -> overpassService.getNearbyPOIs(lat, lon));
             double[] cornerElevations = within(budget.forCall(), "corner elevations", null,
                     () -> fetchCornerElevations(boundaries));
@@ -376,7 +377,8 @@ public class WebReportService {
                     poiData, cornerElevations, annualChart, weights);
 
             byte[] pdf = Files.readAllBytes(Paths.get(pdfPath));
-            return new ReportResult(pdf, suitability, countPages(pdf));
+            return new ReportResult(pdf, suitability, countPages(pdf),
+                    SuitabilityCalculator.coverage(elevation, infraDetails, climateData, weights));
 
         } finally {
             deleteDir(new File(tempDir));

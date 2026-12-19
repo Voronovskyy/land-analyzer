@@ -45,7 +45,12 @@ public final class MapExtrasBuilder {
         addCompact(t, "Об'єкт", hf, main, false);
         addCompact(t, "Відстань", hf, main, true);
 
-        if (poiData == null || poiData.size() == 0) {
+        if (poiData == null) {
+            // null — Overpass не відповів; це не те саме, що «нічого не знайдено».
+            addCompact(t, "Дані про інфраструктуру недоступні", nf, Color.WHITE, false);
+            addCompact(t, "", nf, Color.WHITE, false);
+            addCompact(t, "н/д", bf2, Color.WHITE, true);
+        } else if (poiData.size() == 0) {
             addCompact(t, "Об'єктів не знайдено в радіусі 2 км", nf, Color.WHITE, false);
             addCompact(t, "", nf, Color.WHITE, false);
             addCompact(t, "", nf, Color.WHITE, false);
@@ -77,22 +82,31 @@ public final class MapExtrasBuilder {
         addCompact(t, "Параметр рельєфу", hf, main, false);
         addCompact(t, "Значення", hf, main, true);
 
-        if (ce == null || ce.length < 4) {
-            addCompact(t, "Дані висот недоступні", nf, Color.WHITE, false);
-            addCompact(t, "н/д", bf2, Color.WHITE, true);
+        // Невиміряні кути (збій тайлу або піксель DEM без даних) пропускаємо;
+        // з менш ніж двох кутів перепад і ухил не визначити — їх не виводимо.
+        double[] known = Elevation.knownOnly(ce);
+        int total = ce == null ? 0 : ce.length;
+        if (known.length < 2) {
+            addCompact(t, "Висота центру ділянки", nf, Color.WHITE, false);
+            addCompact(t, Elevation.format(centerElev, "%.1f м н.р.м."), bf2, Color.WHITE, true);
+            addCompact(t, total > 0
+                    ? "Висоти кутів недоступні (виміряно " + known.length + " з " + total + ")"
+                    : "Висоти кутів недоступні", nf, COL_ROW_ALT, false);
+            addCompact(t, "н/д", bf2, COL_ROW_ALT, true);
             return t;
         }
-        double minE = Arrays.stream(ce).min().getAsDouble();
-        double maxE = Arrays.stream(ce).max().getAsDouble();
+        double minE = Arrays.stream(known).min().getAsDouble();
+        double maxE = Arrays.stream(known).max().getAsDouble();
         double deltaH = maxE - minE;
-        double slopeAngleDeg = estimateSlopeAngle(ce, boundaries);
+        double slopeAngleDeg = estimateSlopeAngle(known, boundaries);
         String slopeClass = slopeAngleDeg < 1 ? "Рівнина" : slopeAngleDeg < 3 ? "Пологий" :
                 slopeAngleDeg < 8 ? "Похилий" : "Крутий";
+        String corners = known.length < total ? "кути, " + known.length + " з " + total : "кути";
 
         String[][] rows = {
                 {"Висота центру ділянки", Elevation.format(centerElev, "%.1f м н.р.м.")},
-                {"Мін. висота (кути)", String.format(Locale.US, "%.1f м н.р.м.", minE)},
-                {"Макс. висота (кути)", String.format(Locale.US, "%.1f м н.р.м.", maxE)},
+                {"Мін. висота (" + corners + ")", String.format(Locale.US, "%.1f м н.р.м.", minE)},
+                {"Макс. висота (" + corners + ")", String.format(Locale.US, "%.1f м н.р.м.", maxE)},
                 {"Перепад висот", String.format(Locale.US, "%.1f м", deltaH)},
                 {"Клас рельєфу", String.format(Locale.US, "%s (%.1f°)", slopeClass, slopeAngleDeg)}
         };
@@ -275,7 +289,8 @@ public final class MapExtrasBuilder {
         addCompact(t, "Оцінка", hf, main, true);
         addCompact(t, "Коментар", hf, main, false);
 
-        double slopeDeg = (ce != null && ce.length >= 4) ? estimateSlopeAngle(ce, boundaries) : -1;
+        double[] known = Elevation.knownOnly(ce);
+        double slopeDeg = known.length >= 2 ? estimateSlopeAngle(known, boundaries) : -1;
 
         String buildRating, agriRating, erosionRisk, buildComment, agriComment;
         if (slopeDeg < 0) {
@@ -341,8 +356,9 @@ public final class MapExtrasBuilder {
         return t;
     }
 
+    /** @param ce лише виміряні висоти кутів (не менше двох) */
     private static double estimateSlopeAngle(double[] ce, List<Coordinate> boundaries) {
-        if (ce == null || ce.length < 4 || boundaries == null || boundaries.size() < 2) return 0;
+        if (ce == null || ce.length < 2 || boundaries == null || boundaries.size() < 2) return 0;
         double deltaH = Arrays.stream(ce).max().getAsDouble() - Arrays.stream(ce).min().getAsDouble();
         double latMin = boundaries.stream().mapToDouble(Coordinate::getLatitude).min().orElse(0);
         double latMax = boundaries.stream().mapToDouble(Coordinate::getLatitude).max().orElse(0);

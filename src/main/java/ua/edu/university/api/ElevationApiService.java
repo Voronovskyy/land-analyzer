@@ -58,9 +58,9 @@ public class ElevationApiService extends BaseApiService {
      * Точки незалежні одна від одної, а послідовний обхід ставив кілька
      * запитів підряд на критичний шлях генерації звіту.
      *
-     * @return висоти в порядку точок, або null, якщо хоч одну не виміряно:
-     *         перепад і ухил з неповного набору кутів вийшли б заниженими,
-     *         а звіт подав би їх як виміряні
+     * @return висоти в порядку точок; невиміряна точка — {@link Elevation#UNKNOWN}.
+     *         Споживачі беруть лише виміряні кути ({@link Elevation#knownOnly})
+     *         і не показують перепад та ухил, якщо їх менше двох
      */
     public double[] getMultipleElevations(List<Coordinate> points) {
         List<CompletableFuture<Double>> futures = points.stream()
@@ -72,7 +72,6 @@ public class ElevationApiService extends BaseApiService {
         for (int i = 0; i < points.size(); i++) {
             // getElevation сам ловить усі помилки, тож join не кине.
             result[i] = futures.get(i).join();
-            if (!Elevation.isKnown(result[i])) return null;
         }
         return result;
     }
@@ -96,6 +95,10 @@ public class ElevationApiService extends BaseApiService {
             double top = pixel(x0, y0) * (1 - tx) + pixel(x0 + 1, y0) * tx;
             double bottom = pixel(x0, y0 + 1) * (1 - tx) + pixel(x0 + 1, y0 + 1) * tx;
             double h = top * (1 - ty) + bottom * ty;
+            if (!Elevation.isKnown(h)) {
+                logger.warn("Висота ({}, {}): піксель DEM без даних", lat, lon);
+                return Elevation.UNKNOWN;
+            }
             logger.debug("Висота ({}, {}): {} м", lat, lon, h);
             return h;
         } catch (Exception e) {
@@ -139,7 +142,10 @@ public class ElevationApiService extends BaseApiService {
                         int r = (rgb >> 16) & 0xff;
                         int g = (rgb >> 8) & 0xff;
                         int b = rgb & 0xff;
-                        heights[py * TILE + px] = (float) (r * 256 + g + b / 256.0 - 32768);
+                        double h = r * 256 + g + b / 256.0 - 32768;
+                        // Піксель без даних → NaN: білінійна інтерполяція з
+                        // ним теж дасть NaN, і висота стане невідомою.
+                        heights[py * TILE + px] = Elevation.isPlausible(h) ? (float) h : Float.NaN;
                     }
                 }
                 return heights;
